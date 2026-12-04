@@ -1,0 +1,86 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/character/modular_character.gd" id="2_char"]
+[ext_resource type="Shader" path="res://shaders/spell_circle.gdshader" id="3_circle"]
+[ext_resource type="Script" path="res://scripts/world/nature_arena.gd" id="4_nature"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.28, 0.52, 0.86, 1)
+sky_horizon_color = Color(0.72, 0.84, 0.95, 1)
+ground_bottom_color = Color(0.2, 0.26, 0.18, 1)
+ground_horizon_color = Color(0.72, 0.84, 0.95, 1)
+sun_angle_max = 20.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+tonemap_mode = 2
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 0.45
+glow_bloom = 0.12
+fog_enabled = true
+fog_light_color = Color(0.7, 0.8, 0.92, 1)
+fog_density = 0.0035
+fog_sky_affect = 0.3
+
+[sub_resource type="PlaneMesh" id="circle_mesh"]
+size = Vector2(10, 10)
+
+[sub_resource type="ShaderMaterial" id="circle_mat"]
+render_priority = 0
+shader = ExtResource("3_circle")
+shader_parameter/school_color = Color(0.3, 0.5, 1, 1)
+shader_parameter/intensity = 1.4
+shader_parameter/rotation_speed = 0.02
+shader_parameter/pulse = 0.0
+shader_parameter/spokes = 8
+shader_parameter/rune_count = 64.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.556670, 0, 12, 0)
+light_color = Color(1, 0.95, 0.85, 1)
+light_energy = 1.4
+shadow_enabled = true
+directional_shadow_max_distance = 60.0
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.8, 3.3, 6.6)
+fov = 45.0
+far = 400.0
+
+[node name="NatureArena" type="Node3D" parent="."]
+script = ExtResource("4_nature")
+
+[node name="SpellCircle" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("circle_mesh")
+surface_material_override/0 = SubResource("circle_mat")
+
+[node name="Player" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3.2)
+script = ExtResource("2_char")
+body = "Male"
+outfit = "Ranger"
+hair = "Hair_SimpleParted"
+start_animation = "Idle_Loop"
+
+[node name="Opponent" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.2)
+script = ExtResource("2_char")
+body = "Female"
+outfit = "Peasant"
+hair = "Hair_Buns"
+start_animation = "Idle_Loop"

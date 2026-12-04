@@ -1,0 +1,21 @@
+# Godot: Zwischenspeicher und lokale Einstellungen (baut Godot selbst neu)
+.godot/
+*.translation
+export_presets.cfg
+*.tmp
+
+# Lokale Werkzeug-Einstellungen
+.claude/
+
+# Asset-Pakete (Quaternius, CC0): nur die Teile, die das Spiel wirklich lädt.
+# Alles andere (Unity-, FBX-, OBJ-Fassungen, ungenutzte Pakete) bleibt draußen.
+Game/**
+!Game/**/
+!Game/**/License*.txt
+!Game/Stylized Nature MegaKit*/glTF/**
+!Game/Fantasy Props MegaKit*/Exports/glTF/**
+!Game/Medieval Village MegaKit*/Medieval Village MegaKit*/glTF/**
+!Game/Modular Character Outfits - Fantasy*/Modular Character Outfits - Fantasy*/Exports/glTF (Godot-Unreal)/**
+!Game/Universal Base Characters*/Universal Base Characters*/Base Characters/Godot - UE/**
+!Game/Universal Base Characters*/Universal Base Characters*/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/**
+!Game/Universal Animation Library*/Universal Animation Library*/Unreal-Godot/**

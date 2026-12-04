@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Figuren-Baukasten</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1d2a; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; }
+  #ui { position: absolute; top: 0; left: 0; right: 0; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+        background: linear-gradient(#1b1d2af0, #1b1d2a00); z-index: 2; }
+  label { font-size: 13px; opacity: .8; display: flex; gap: 6px; align-items: center; }
+  select, button { background: #2c3050; color: #eee; border: 1px solid #454a75; border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+  #status { position: absolute; bottom: 10px; left: 12px; font-size: 12px; opacity: .6; }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="ui">
+  <label>Körper <select id="sex"><option value="Male">männlich</option><option value="Female">weiblich</option></select></label>
+  <label>Outfit <select id="outfit"><option value="Ranger">Waldläufer</option><option value="Peasant">Bauer</option><option value="">keins</option></select></label>
+  <label>Frisur <select id="hair"></select></label>
+  <label>Animation <select id="anim"></select></label>
+  <label><input type="checkbox" id="body"> Ganzen Körper unter Outfit zeigen</label>
+</div>
+<div id="status">Lade …</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const G = '../Game/';
+const BASE = G + 'Universal Base Characters[Standard]/Universal Base Characters[Standard]/';
+const OUT = G + 'Modular Character Outfits - Fantasy[Standard]/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/';
+const HAIR = BASE + 'Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/';
+const ANIMS = [
+  G + 'Universal Animation Library[Standard]/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb',
+  G + 'Universal Animation Library 2[Standard]/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb',
+];
+const HAIRS = { 'Hair_SimpleParted': 'Seitenscheitel', 'Hair_Long': 'Lang', 'Hair_Buns': 'Dutt', 'Hair_Buzzed': 'Kurz rasiert',
+  'Hair_BuzzedFemale': 'Kurz rasiert (w)', 'Hair_Beard': 'Bart', '': 'keine' };
+
+const $ = id => document.getElementById(id);
+const status = t => $('status').textContent = t;
+for (const [k, v] of Object.entries(HAIRS)) $('hair').add(new Option(v, k));
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x232640);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
+camera.position.set(1.6, 1.5, 3.4);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.0, 0);
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x3a2f2a, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(2, 4, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(2.2, 64), new THREE.MeshStandardMaterial({ color: 0x3b4070, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.68, 96), new THREE.MeshBasicMaterial({ color: 0x8fa0ff }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
+
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const loader = new GLTFLoader();
+const cache = new Map();
+const load = url => { if (!cache.has(url)) cache.set(url, loader.loadAsync(encodeURI(url))); return cache.get(url); };
+
+let clips = [];
+let parts = [];      // { root, mixer, isBody }
+let current = null;
+
+async function loadClips() {
+  for (const url of ANIMS) { const g = await load(url); clips.push(...g.animations); }
+  clips = clips.filter(c => c.name !== 'A_TPose').sort((a, b) => a.name.localeCompare(b.name));
+  for (const c of clips) $('anim').add(new Option(c.name, c.name));
+  $('anim').value = 'Spell_Simple_Idle_Loop';
+}
+
+function cloneScene(src) {
+  // SkeletonUtils-like clone so each part gets its own bones
+  return import('three/addons/utils/SkeletonUtils.js').then(m => m.clone(src));
+}
+
+async function build() {
+  status('Lade Teile …');
+  for (const p of parts) scene.remove(p.root);
+  parts = [];
+  const sex = $('sex').value, outfit = $('outfit').value, hair = $('hair').value;
+  const urls = [{ url: BASE + `Base Characters/Godot - UE/Superhero_${sex}_FullBody.gltf`, isBody: true }];
+  if (outfit) urls.push({ url: OUT + `${sex}_${outfit}.gltf` });
+  if (hair) urls.push({ url: HAIR + `${hair}.gltf` });
+  for (const u of urls) {
+    const g = await load(u.url);
+    const root = await cloneScene(g.scene);
+    root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    scene.add(root);
+    parts.push({ root, mixer: new THREE.AnimationMixer(root), isBody: u.isBody });
+  }
+  applyBodyToggle();
+  play();
+  status(`${sex === 'Male' ? 'Männlich' : 'Weiblich'} · ${outfit || 'ohne Outfit'} · ${HAIRS[hair]} — Maus: drehen · Rad: zoomen`);
+}
+
+// Erzeugt aus dem Ganzkörper-Mesh eine Variante, die nur Kopf + Hals enthält
+// (Dreiecke, deren Ecken überwiegend an Head/neck-Knochen hängen).
+function makeHeadOnly(mesh) {
+  const geo = mesh.geometry, bones = mesh.skeleton.bones;
+  const headSet = new Set();
+  bones.forEach((b, i) => {
+    let n = b; while (n) { if (/^(Head|neck_01)$/.test(n.name)) { headSet.add(i); break; } n = n.parent; }
+  });
+  const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+  const isHead = v => { let w = 0; for (let k = 0; k < 4; k++) if (headSet.has(si.getComponent(v, k))) w += sw.getComponent(v, k); return w > 0.5; };
+  const idx = geo.index.array, keep = [];
+  for (let t = 0; t < idx.length; t += 3)
+    if (isHead(idx[t]) && isHead(idx[t + 1]) && isHead(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+  const g2 = geo.clone(); g2.setIndex(keep);
+  const head = new THREE.SkinnedMesh(g2, mesh.material);
+  head.bind(mesh.skeleton, mesh.bindMatrix);
+  head.name = 'HeadOnly'; head.castShadow = true; head.frustumCulled = false;
+  mesh.parent.add(head);
+  return head;
+}
+
+function applyBodyToggle() {
+  const hasOutfit = !!$('outfit').value, showBody = !hasOutfit || $('body').checked;
+  for (const p of parts) if (p.isBody) {
+    const body = []; p.root.traverse(o => { if (o.isSkinnedMesh && /Superhero/i.test(o.name)) body.push(o); });
+    for (const b of body) {
+      b.visible = showBody;
+      if (!b.userData.head) b.userData.head = makeHeadOnly(b);
+      b.userData.head.visible = !showBody;
+    }
+  }
+}
+
+function play() {
+  const clip = clips.find(c => c.name === $('anim').value);
+  if (!clip) return;
+  for (const p of parts) { p.mixer.stopAllAction(); p.mixer.clipAction(clip).reset().play(); }
+}
+
+$('sex').onchange = $('outfit').onchange = $('hair').onchange = build;
+$('anim').onchange = play;
+$('body').onchange = applyBodyToggle;
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  for (const p of parts) p.mixer.update(dt);
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+window.__viewer = { parts, clips, setTime: t => { for (const p of parts) { p.mixer.setTime(t); } } };
+try { await loadClips(); await build(); } catch (e) { status('Fehler: ' + e.message); console.error(e); }
+</script>
+</body>
+</html>

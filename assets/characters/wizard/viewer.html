@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magier-Viewer</title>
+<script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #1b1d2a; color: #eee; display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 10px 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { background: #2c3050; color: #eee; border: 1px solid #454a75; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button.active { background: #4b56b8; border-color: #7b86ff; }
+  model-viewer { flex: 1; width: 100%; background: radial-gradient(circle at 50% 40%, #33385c, #15161f); }
+  #info { margin-left: auto; opacity: .7; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <button data-src="wizard_cast_raise_arms.glb">Clip 1: Arme heben</button>
+  <button data-src="wizard_cast_landing.glb">Clip 2: Landung</button>
+  <button data-src="wizard_cast_superhero_landing_v2.glb" class="active">Zauber + Landung v2</button>
+  <button data-src="wizard_cast_superhero_landing.glb">Zauber + Landung v1</button>
+  <button data-src="wizard_walk.glb">Laufen</button>
+  <button data-src="wizard_run.glb">Rennen</button>
+  <button data-src="wizard_rigged.glb">Ohne Animation</button>
+  <button id="replay">Neu abspielen</button>
+  <span id="info"></span>
+</header>
+<model-viewer id="mv" src="wizard_cast_superhero_landing_v2.glb" autoplay camera-controls
+  camera-orbit="30deg 78deg 9m" camera-target="0m 1.4m 0m" field-of-view="35deg" min-camera-orbit="auto auto 2m" max-camera-orbit="auto auto 20m" shadow-intensity="1" exposure="1.1"></model-viewer>
+<script>
+  const mv = document.getElementById('mv');
+  const info = document.getElementById('info');
+  document.querySelectorAll('button[data-src]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('button[data-src]').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    mv.src = b.dataset.src;
+  });
+  document.getElementById('replay').onclick = () => { mv.currentTime = 0; mv.play(); };
+  mv.addEventListener('load', () => {
+    info.textContent = 'Animationen: ' + (mv.availableAnimations.join(', ') || 'keine') + ' · Maus: drehen / Mausrad: zoomen';
+    mv.play();
+  });
+</script>
+</body>
+</html>

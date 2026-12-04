@@ -1,0 +1,139 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vfx/tornado_funnel.glb" id="1_funnel"]
+[ext_resource type="Texture2D" path="res://assets/vfx/fire_tornado_tex.png" id="2_fire"]
+[ext_resource type="Texture2D" path="res://assets/vfx/fire_noise_tex.png" id="3_noise"]
+[ext_resource type="Script" path="res://scenes/vfx/timed_vfx.gd" id="4_script"]
+
+[sub_resource type="Shader" id="Shader_fire"]
+code = "shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
+
+uniform sampler2D fire_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec2 tiling = vec2(2.0, 1.5);
+uniform float scroll_speed = 0.6;
+uniform float spiral_speed = 0.25;
+uniform float distort_strength = 0.12;
+uniform float distort_speed = 0.2;
+uniform float intensity = 2.0;
+uniform vec3 core_color : source_color = vec3(1.0, 0.95, 0.6);
+uniform vec3 mid_color : source_color = vec3(1.0, 0.5, 0.05);
+uniform vec3 outer_color : source_color = vec3(0.75, 0.08, 0.0);
+
+varying float v_height;
+
+void vertex() {
+	v_height = 1.0 - UV.y; // 0 unten, 1 oben
+}
+
+void fragment() {
+	vec2 uv = UV * tiling;
+	// Verzerrung durch Noise
+	vec2 nuv = UV * vec2(3.0, 2.0) + vec2(TIME * distort_speed * 0.5, -TIME * distort_speed);
+	vec2 n = texture(noise_tex, nuv).rg - 0.5;
+	uv += n * distort_strength * 2.0;
+	// Spiralfoermig nach oben scrollen (V waechst nach unten -> + TIME laesst Muster aufsteigen)
+	uv.y += TIME * scroll_speed;
+	uv.x += TIME * spiral_speed + UV.y * 0.5;
+	float lum = dot(texture(fire_tex, uv).rgb, vec3(0.299, 0.587, 0.114));
+	// Zweite Lage fuer Tiefe
+	float lum2 = dot(texture(fire_tex, uv * 1.7 + vec2(0.37, TIME * scroll_speed * 0.6)).rgb, vec3(0.299, 0.587, 0.114));
+	lum = clamp(lum * 0.7 + lum2 * 0.5, 0.0, 1.0);
+	// Kern (Mitte/unten) -> Rand (aussen/oben)
+	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float core = clamp(ndv * 0.7 + (1.0 - v_height) * 0.5, 0.0, 1.0);
+	float heat = clamp(lum * 0.6 + core * 0.6, 0.0, 1.0);
+	vec3 col = mix(outer_color, mid_color, smoothstep(0.1, 0.5, heat));
+	col = mix(col, core_color, smoothstep(0.55, 0.95, heat));
+	float fade = smoothstep(0.0, 0.08, v_height) * (1.0 - smoothstep(0.7, 1.0, v_height));
+	float a = smoothstep(0.05, 0.4, lum) * fade;
+	// deckend statt nur leuchtend, damit das Feuer auch vor hellem Hintergrund sichtbar ist
+	ALBEDO = col * (0.75 + lum * intensity * 0.6);
+	ALPHA = clamp(a * 1.5 + core * fade * 0.25, 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fire"]
+render_priority = 0
+shader = SubResource("Shader_fire")
+shader_parameter/fire_tex = ExtResource("2_fire")
+shader_parameter/noise_tex = ExtResource("3_noise")
+shader_parameter/tiling = Vector2(2, 1.5)
+shader_parameter/scroll_speed = 0.6
+shader_parameter/spiral_speed = 0.25
+shader_parameter/distort_strength = 0.12
+shader_parameter/distort_speed = 0.2
+shader_parameter/intensity = 2.0
+shader_parameter/core_color = Color(1, 0.95, 0.6, 1)
+shader_parameter/mid_color = Color(1, 0.5, 0.05, 1)
+shader_parameter/outer_color = Color(0.75, 0.08, 0, 1)
+
+[sub_resource type="Gradient" id="Gradient_spark"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1, 0.95, 0.6, 1, 1, 0.45, 0.05, 1, 0.6, 0.05, 0, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_spark"]
+gradient = SubResource("Gradient_spark")
+
+[sub_resource type="Curve" id="Curve_size"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.1), -1.2, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_size"]
+curve = SubResource("Curve_size")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_spark"]
+lifetime_randomness = 0.4
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.2
+emission_ring_radius = 1.0
+emission_ring_inner_radius = 0.3
+direction = Vector3(0, 1, 0)
+spread = 8.0
+initial_velocity_min = 0.8
+initial_velocity_max = 2.2
+orbit_velocity_min = 0.35
+orbit_velocity_max = 0.7
+radial_accel_min = -1.5
+radial_accel_max = -0.3
+gravity = Vector3(0, 1.5, 0)
+damping_min = 0.1
+damping_max = 0.4
+scale_min = 0.4
+scale_max = 1.2
+scale_curve = SubResource("CurveTexture_size")
+color_ramp = SubResource("GradientTexture1D_spark")
+turbulence_enabled = true
+turbulence_noise_strength = 0.4
+turbulence_noise_scale = 2.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_spark"]
+transparency = 1
+shading_mode = 0
+cull_mode = 2
+vertex_color_use_as_albedo = true
+albedo_color = Color(2, 1.4, 0.6, 1)
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_spark"]
+material = SubResource("StandardMaterial3D_spark")
+size = Vector2(0.11, 0.11)
+
+[node name="Flammensturm" type="Node3D"]
+script = ExtResource("4_script")
+fire_material = SubResource("ShaderMaterial_fire")
+
+[node name="Trichter" parent="." instance=ExtResource("1_funnel")]
+
+[node name="Funken" type="GPUParticles3D" parent="."]
+amount = 400
+lifetime = 3.5
+visibility_aabb = AABB(-4, -1, -4, 8, 8, 8)
+process_material = SubResource("ParticleProcessMaterial_spark")
+draw_pass_1 = SubResource("QuadMesh_spark")
