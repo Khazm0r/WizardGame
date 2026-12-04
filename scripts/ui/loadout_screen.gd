@@ -24,7 +24,7 @@ func setup(class_title: String, pool: Array, preselected: Array) -> void:
 	title.size = Vector2(vp.x, 50)
 	add_child(title)
 
-	var per_row := 4
+	var per_row := 5 if pool.size() > 8 else 4
 	var gap := Vector2(SpellCardView.W + 34.0, SpellCardView.H + 40.0)
 	var rows := ceili(pool.size() / float(per_row))
 	var origin := Vector2((vp.x - (per_row - 1) * gap.x - SpellCardView.W) * 0.5,

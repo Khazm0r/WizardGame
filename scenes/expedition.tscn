@@ -1,0 +1,78 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/expedition_world.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/world/nature_arena.gd" id="2_nature"]
+[ext_resource type="Script" path="res://hub/scripts/player.gd" id="3_player"]
+[ext_resource type="Script" path="res://scripts/character/modular_character.gd" id="4_char"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.28, 0.52, 0.86, 1)
+sky_horizon_color = Color(0.72, 0.84, 0.95, 1)
+ground_bottom_color = Color(0.2, 0.26, 0.18, 1)
+ground_horizon_color = Color(0.72, 0.84, 0.95, 1)
+sun_angle_max = 20.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+tonemap_mode = 2
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 0.45
+glow_bloom = 0.12
+fog_enabled = true
+fog_light_color = Color(0.7, 0.8, 0.92, 1)
+fog_density = 0.0035
+fog_sky_affect = 0.3
+
+[sub_resource type="CapsuleShape3D" id="capsule"]
+radius = 0.4
+height = 1.8
+
+[node name="Kampfwelt" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 12, 0)
+light_color = Color(1, 0.95, 0.85, 1)
+light_energy = 1.4
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="NatureArena" type="Node3D" parent="."]
+script = ExtResource("2_nature")
+
+[node name="Spielfigur" type="CharacterBody3D" parent="."]
+script = ExtResource("3_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Spielfigur"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("capsule")
+
+[node name="Body" type="Node3D" parent="Spielfigur"]
+
+[node name="Figur" type="Node3D" parent="Spielfigur/Body"]
+script = ExtResource("4_char")
+body = "Male"
+outfit = "Ranger"
+hair = "Hair_SimpleParted"
+start_animation = "Idle_Loop"
+
+[node name="Pivot" type="Node3D" parent="Spielfigur"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Spielfigur/Pivot"]
+transform = Transform3D(1, 0, 0, 0, 0.9553365, 0.29552022, 0, -0.29552022, 0.9553365, 0, 0, 0)
+spring_length = 6.0
+
+[node name="Camera3D" type="Camera3D" parent="Spielfigur/Pivot/SpringArm3D"]
+fov = 70.0
+far = 400.0

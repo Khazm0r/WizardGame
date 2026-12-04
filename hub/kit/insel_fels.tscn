@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://hub/scripts/floater.gd" id="1_gsjdy"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hjphs"]
+albedo_color = Color(0.46, 0.44, 0.58, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ot5ao"]
+top_radius = 6.0
+bottom_radius = 5.2
+height = 2.2
+radial_segments = 7
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s58bc"]
+albedo_color = Color(0.36, 0.35, 0.47, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5b12y"]
+top_radius = 5.2
+bottom_radius = 0.4
+height = 10.0
+radial_segments = 7
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_laxax"]
+top_radius = 2.6
+bottom_radius = 0.2
+height = 5.0
+radial_segments = 6
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_rx675"]
+size = Vector3(1.6, 1.2, 1.4)
+
+[node name="InselFels" type="Node3D" unique_id=94327344]
+script = ExtResource("1_gsjdy")
+
+[node name="Fels" type="MeshInstance3D" parent="." unique_id=1834485909]
+material_override = SubResource("StandardMaterial3D_hjphs")
+mesh = SubResource("CylinderMesh_ot5ao")
+
+[node name="Spitze" type="MeshInstance3D" parent="." unique_id=1036828481]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -6.1, 0)
+material_override = SubResource("StandardMaterial3D_s58bc")
+mesh = SubResource("CylinderMesh_5b12y")
+
+[node name="Zacke" type="MeshInstance3D" parent="." unique_id=934433643]
+transform = Transform3D(0.8471007, -0.18005681, 0.5, 0.2079117, 0.9781476, 0, -0.4890738, 0.10395585, 0.8660254, 3.2, -3, 1.5)
+material_override = SubResource("StandardMaterial3D_s58bc")
+mesh = SubResource("CylinderMesh_laxax")
+
+[node name="Brocken" type="MeshInstance3D" parent="." unique_id=2036769515]
+transform = Transform3D(0.9097164, -0.0391215, 0.41338307, 0.13613184, 0.96862835, -0.2079117, -0.3922807, 0.24541527, 0.8865028, -3.5, 1.4, 1.8)
+material_override = SubResource("StandardMaterial3D_hjphs")
+mesh = SubResource("BoxMesh_rx675")

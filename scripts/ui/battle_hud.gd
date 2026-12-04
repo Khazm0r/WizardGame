@@ -24,8 +24,11 @@ var _msg: Label
 var _p := {}        # Charakterkarte Spieler
 var _e := {}        # Charakterkarte Gegner
 var _intent := {}   # Ansage: Band, Karte, Hinweis
+var _legend := {}   # Aktionstyp -> Zeile der Legende
 var _views := {}    # SpellCard -> SpellCardView
 var _input_enabled := false
+var _tl := {}       # Zeitleiste: Kopfzeile, Felder (nur im Zeitleisten-Modus)
+var _preview: SpellCard   # Karte unter der Maus (Vorschau auf der Zeitleiste)
 
 
 func setup(b: Battle) -> void:
@@ -38,6 +41,7 @@ func setup(b: Battle) -> void:
 	_p = _make_char_card(b.player, false)
 	_e = _make_char_card(b.enemy, true)
 	_make_intent()
+	_make_legend()
 
 	_msg = Label.new()
 	_msg.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -47,6 +51,9 @@ func setup(b: Battle) -> void:
 	_msg.add_theme_font_size_override("font_size", 26)
 	_outline(_msg, 8)
 	_root.add_child(_msg)
+	if b.timeline:
+		_make_timeline()
+		_msg.offset_top = 112   # unter der Zeitleiste
 
 	_hand = Control.new()
 	_hand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -65,6 +72,9 @@ func setup(b: Battle) -> void:
 	_potion_btn.add_theme_stylebox_override("pressed", _flat(Color(0.14, 0.32, 0.17, 1.0), Color.WHITE, 12, 3))
 	_potion_btn.add_theme_stylebox_override("disabled", _flat(Color(0.07, 0.1, 0.08, 0.55), green.darkened(0.6), 12, 3))
 	_potion_btn.pressed.connect(func() -> void: potion_chosen.emit())
+	if b.timeline:
+		_potion_btn.mouse_entered.connect(func() -> void: _set_preview(null, true))
+		_potion_btn.mouse_exited.connect(_set_preview.bind(null))
 	_root.add_child(_potion_btn)
 	get_viewport().size_changed.connect(refresh)
 	refresh()
@@ -96,12 +106,30 @@ func refresh() -> void:
 	match battle.defense_kind():
 		SpellCard.Kind.PARRY: badges.append(["Parade aktiv", GOLD])
 		SpellCard.Kind.SHIELD: badges.append(["Schild aktiv", Color(0.55, 0.8, 1.0)])
+	var eb: Panel = _p["energy"]
+	eb.visible = battle.ultimate != null
+	var ef: Panel = _p["energy_fill"]
+	ef.size.x = (eb.size.x - 2.0) * float(battle.energy) / Battle.ENERGY_MAX
+	ef.modulate = Color(1.6, 1.5, 1.7) if battle.ultimate_ready() else Color.WHITE
+	eb.tooltip_text = "Energie %d / %d – jede Karte +%d, voll: Ultimate bereit" % [battle.energy, Battle.ENERGY_MAX, Battle.ENERGY_PER_CARD]
+	if battle.ultimate_ready():
+		badges.append(["Ultimate bereit!", CardEffects.ENERGY])
+	if battle.round_mana_gain > 0:
+		badges.append(["+%d Mana erhalten" % battle.round_mana_gain, CardEffects.MANA])
+	for b: Array in battle.player_status():
+		badges.append(b)
 	if pl.counter_ready:
 		badges.append(["Konter bereit", Color(1.0, 0.85, 0.3)])
 	if pl.momentum > 0:
-		badges.append(["Momentum %d" % pl.momentum, Color(0.4, 0.7, 1.0)])
+		badges.append(["%s %d" % [pl.stack_name, pl.momentum], Schools.color(pl.school).lightened(0.2)])
 	if battle.trap_timer > 0:
 		badges.append(["Falle liegt", Color(1.0, 0.55, 0.2)])
+	if pl.foresight > 0:
+		badges.append(["Vorsehung %d" % pl.foresight, Schools.color(&"schicksal")])
+	for a: Dictionary in pl.allies:
+		badges.append(["%s %d" % [a["name"], a["turns"]], a["color"]])
+	if pl.ally_bonus > 0 and not pl.allies.is_empty():
+		badges.append(["+%d" % pl.ally_bonus, Schools.color(&"befehl")])
 	if pl.poison > 0:
 		badges.append(["Gift %d" % pl.poison, Color(0.6, 0.9, 0.3)])
 	_set_badges(_p["badges"], badges)
@@ -116,12 +144,25 @@ func refresh() -> void:
 		badges.append(["Taumelt", POSTURE_COLOR])
 	if en.burn > 0:
 		badges.append(["Brennt %d" % en.burn, Color(1.0, 0.5, 0.15)])
+	if en.frost > 0:
+		badges.append(["Frost %d/%d" % [en.frost, Battle.FROST_MAX], Schools.color(&"eis")])
+	if en.curse > 0:
+		badges.append(["Fluch %d" % en.curse, Schools.color(&"fluch")])
+	if en.weak > 0:
+		badges.append(["Geschwächt %d" % en.weak, Color(0.75, 0.7, 0.6)])
+	if en.silence > 0:
+		badges.append(["Schweigen %d" % en.silence, Schools.color(&"bann")])
+	if en.mark > 0:
+		badges.append(["Leerenmal %d" % en.mark, Schools.color(&"leere").lightened(0.2)])
 	if battle.phase() == 2:
 		badges.append(["Phase 2:  +15 % Schaden, Gift", Color(0.95, 0.35, 0.35)])
 	_set_badges(_e["badges"], badges)
 
 	_sync_intent(vp)
+	_sync_legend()
 	_sync_hand(vp)
+	if battle.timeline:
+		_sync_timeline(vp)
 
 
 # ---------------------------------------------------------------- Ansage als Karte
@@ -145,6 +186,10 @@ func _sync_intent(vp: Vector2) -> void:
 	(_intent["style"] as StyleBoxFlat).bg_color = col.darkened(0.55)
 	(_intent["style"] as StyleBoxFlat).border_color = col.lightened(0.2)
 	_intent["title"].text = "Ansage  ·  %s" % iv["title"]
+	ribbon.set_meta("accent", col)
+	var icon: ActionIcon = _intent["icon"]
+	icon.type = iv["type"]
+	ribbon.tooltip_text = "%s – %s\nAntwort: %s" % [iv["title"], ActionTypes.info(iv["type"])["tip"], ActionTypes.info(iv["type"])["answer"]]
 	var hint: Label = _intent["hint"]
 	hint.text = iv["hint"]
 	hint.position = Vector2(ribbon.position.x, ribbon.position.y + 38.0 + SpellCardView.H * INTENT_SCALE + 6.0)
@@ -194,6 +239,10 @@ func _sync_hand(vp: Vector2) -> void:
 			_hand.add_child(view)
 			_views[c] = view
 			view.chosen.connect(func(picked: SpellCard) -> void: card_chosen.emit(picked))
+			if battle.timeline:
+				view.mouse_entered.connect(_set_preview.bind(c))
+				view.mouse_exited.connect(_set_preview.bind(null))
+				_add_tempo_tag(view, c)
 			view.position = Vector2(vp.x - 150.0, vp.y + 40.0)
 			view.rotation = 0.6
 			view.scale = Vector2(0.5, 0.5)
@@ -357,11 +406,17 @@ func _make_char_card(c: Combatant, right: bool) -> Dictionary:
 		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		card["mana"] = gems
 		card["mana_label"] = ml
+		# Energie für die Ultimate: schmale Leiste unter dem Mana
+		var eb := _panel(panel, Rect2(x, 109, w, 7), _flat(Color(0.08, 0.05, 0.12), CardEffects.ENERGY.darkened(0.4), 3, 1, 0))
+		var ef := _panel(eb, Rect2(1, 1, 0, 5), _flat(CardEffects.ENERGY, CardEffects.ENERGY, 2, 0, 0))
+		eb.mouse_filter = Control.MOUSE_FILTER_STOP
+		card["energy"] = eb
+		card["energy_fill"] = ef
 
 	var badges := HBoxContainer.new()
-	badges.position = Vector2(x, 113)
+	badges.position = Vector2(x, 119 if not right else 113)
 	badges.size = Vector2(w, 28)
-	badges.add_theme_constant_override("separation", 6)
+	badges.add_theme_constant_override("separation", 4)
 	badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(badges)
 	card["badges"] = badges
@@ -373,6 +428,7 @@ func _set_badges(box: HBoxContainer, list: Array) -> void:
 	var key := str(list)
 	if box.get_meta("key", "") == key:
 		return
+	var compact := list.size() > 3   # viele Abzeichen: kleiner, damit sie in die Karte passen
 	var old: Array = box.get_meta("names", [])
 	var names: Array = []
 	box.set_meta("key", key)
@@ -382,8 +438,8 @@ func _set_badges(box: HBoxContainer, list: Array) -> void:
 		var col: Color = entry[1]
 		var badge := PanelContainer.new()
 		var sb := _flat(col.darkened(0.7), col, 12, 2, 0)
-		sb.content_margin_left = 10
-		sb.content_margin_right = 10
+		sb.content_margin_left = 6 if compact else 10
+		sb.content_margin_right = 6 if compact else 10
 		sb.content_margin_top = 2
 		sb.content_margin_bottom = 2
 		badge.add_theme_stylebox_override("panel", sb)
@@ -391,11 +447,11 @@ func _set_badges(box: HBoxContainer, list: Array) -> void:
 		var l := Label.new()
 		l.text = entry[0]
 		l.add_theme_font_override("font", UiFonts.BOLD)
-		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_font_size_override("font_size", 12 if compact else 14)
 		l.add_theme_color_override("font_color", col.lightened(0.55))
 		badge.add_child(l)
 		box.add_child(badge)
-		var base: String = (entry[0] as String).rstrip("0123456789 ")
+		var base: String = (entry[0] as String).rstrip("0123456789/ ")
 		names.append(base)
 		if base not in old:
 			badge.modulate = Color(2.2, 2.2, 2.2, 0.0)
@@ -406,9 +462,14 @@ func _set_badges(box: HBoxContainer, list: Array) -> void:
 func _make_intent() -> void:
 	var style := _flat(Color(0.1, 0.1, 0.15), Color.WHITE, 15, 2, 0)
 	var ribbon := _panel(_root, Rect2(0, 0, INTENT_W, 30), style)
-	var title := _label(ribbon, Rect2(0, 0, INTENT_W, 30), "", 16, Color(1.0, 0.97, 0.9), true)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_STOP   # für den Tooltip
+	ribbon.set_script(_TipPanel)
+	var title := _label(ribbon, Rect2(30, 0, INTENT_W - 36, 30), "", 16, Color(1.0, 0.97, 0.9), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_outline(title, 4)
+	var icon := ActionIcon.create(ActionTypes.Type.ATTACK, 38.0)
+	icon.position = Vector2(-8, -4)
+	ribbon.add_child(icon)
 	var hint := Label.new()
 	hint.size = Vector2(INTENT_W, 40)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -418,4 +479,148 @@ func _make_intent() -> void:
 	hint.add_theme_font_size_override("font_size", 15)
 	_outline(hint, 6)
 	_root.add_child(hint)
-	_intent = {"ribbon": ribbon, "style": style, "title": title, "hint": hint}
+	_intent = {"ribbon": ribbon, "style": style, "title": title, "hint": hint, "icon": icon}
+
+
+# ---------------------------------------------------------------- Legende der Aktionstypen
+
+## Kleine Legende unter deiner Charakterkarte: die fünf Grundtypen mit Symbol,
+## Name und bester Antwort. Der Typ der aktuellen Ansage leuchtet auf.
+## Überfahren zeigt die volle Erklärung.
+const _LEGEND_ANSWER := {
+	ActionTypes.Type.SETUP: "Unterbrechen",
+	ActionTypes.Type.BUFF: "Druck machen",
+	ActionTypes.Type.DEFENSE: "Haltung brechen",
+	ActionTypes.Type.HEAVY: "Schild",
+	ActionTypes.Type.QUICK: "Parade",
+}
+const LEGEND_W := 320.0
+const LEGEND_ROW := 30.0
+
+
+func _make_legend() -> void:
+	var box := _panel(_root, Rect2(MARGIN, MARGIN + CARD_H + 10.0, LEGEND_W, 30.0 + LEGEND_ROW * ActionTypes.LEGEND.size()),
+		_flat(Color(0.05, 0.04, 0.08, 0.78), GOLD.darkened(0.45), 10, 1, 0))
+	var head := _label(box, Rect2(10, 4, LEGEND_W - 20, 22), "Aktionstypen  ·  beste Antwort", 13, GOLD.lightened(0.2))
+	head.add_theme_font_override("font", UiFonts.BOLD)
+	for i in ActionTypes.LEGEND.size():
+		var t: int = ActionTypes.LEGEND[i]
+		var info := ActionTypes.info(t)
+		var row := _panel(box, Rect2(4, 28 + i * LEGEND_ROW, LEGEND_W - 8, LEGEND_ROW - 2),
+			_flat(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 8, 2, 0))
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.set_script(_TipPanel)
+		row.tooltip_text = "%s – %s\nAntwort: %s" % [info["name"], info["tip"], info["answer"]]
+		row.set_meta("accent", info["color"])
+		var icon := ActionIcon.create(t, 24.0)
+		icon.position = Vector2(4, 2)
+		row.add_child(icon)
+		var name_l := _label(row, Rect2(34, 0, 136, LEGEND_ROW - 2), info["name"], 14, (info["color"] as Color).lightened(0.35))
+		name_l.add_theme_font_override("font", UiFonts.BOLD)
+		var ans := _label(row, Rect2(158, 0, LEGEND_W - 172, LEGEND_ROW - 2), "→ " + _LEGEND_ANSWER[t], 13, Color(1, 1, 1, 0.75))
+		ans.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_legend[t] = row
+
+
+func _sync_legend() -> void:
+	var iv := battle.intent_view()
+	var now: int = iv.get("type", -1)
+	for t: int in _legend:
+		var row: Panel = _legend[t]
+		var sb := row.get_theme_stylebox("panel") as StyleBoxFlat
+		var col := ActionTypes.color(t)
+		var on := t == now
+		sb.bg_color = col.darkened(0.6) if on else Color(0, 0, 0, 0)
+		sb.border_color = col if on else Color(0, 0, 0, 0)
+		row.modulate = Color.WHITE if on or now == -1 else Color(1, 1, 1, 0.7)
+
+
+## Panel mit Tooltip im Spielstil (Akzentfarbe aus meta "accent")
+const _TipPanel := preload("res://scripts/ui/tip_panel.gd")
+
+
+# ---------------------------------------------------------------- Zeitleiste (Kampfsystem "Zeitleiste")
+
+const TL_SLOTS := 6
+const TL_W := 92.0
+const TL_GAP := 8.0
+const TL_PLAYER := Color(0.25, 0.85, 0.75)
+const TL_ENEMY := Color(1.0, 0.42, 0.52)
+const TL_FAST := Color(1.0, 0.86, 0.25)
+const TL_SLOW := Color(1.0, 0.45, 0.35)
+var _preview_potion := false
+
+
+## Oben in der Mitte: die nächsten 6 Züge. Überfährst du eine Karte,
+## zeigt die Leiste, wie es aussähe, wenn du sie jetzt wirkst.
+func _make_timeline() -> void:
+	var width := TL_SLOTS * TL_W + (TL_SLOTS - 1) * TL_GAP
+	var head := _label(_root, Rect2(0, 0, width + 120.0, 24), "", 16, Color(1.0, 0.97, 0.9))
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_override("font", UiFonts.BOLD)
+	_outline(head, 5)
+	var slots: Array = []
+	for i in TL_SLOTS:
+		var style := _flat(TL_PLAYER, TL_PLAYER, 9, 2, 0)
+		var chip := _panel(_root, Rect2(0, 0, TL_W, 38), style)
+		var l := _label(chip, Rect2(4, 0, TL_W - 8, 38), "", 16, Color(0.08, 0.06, 0.1))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", UiFonts.BOLD)
+		slots.append({"chip": chip, "style": style, "label": l})
+	_tl = {"head": head, "slots": slots, "width": width}
+
+
+func _set_preview(card: SpellCard, potion := false) -> void:
+	_preview = card
+	_preview_potion = potion
+	if battle.timeline:
+		_sync_timeline(get_viewport().get_visible_rect().size)
+
+
+func _sync_timeline(vp: Vector2) -> void:
+	var width: float = _tl["width"]
+	var left := (vp.x - width) * 0.5
+	var head: Label = _tl["head"]
+	head.position = Vector2(left - 60.0, 14)
+	var preview := _input_enabled and (_preview_potion or (_preview != null and battle.available(_preview)))
+	var card: SpellCard = _preview if preview and not _preview_potion else null
+	var order := battle.turn_order(TL_SLOTS, card, preview)
+	var foe := battle.enemy.display_name.get_slice(" ", 0)
+	var pushed := false
+	for e: Dictionary in order:
+		pushed = pushed or e["pushed"]
+	if preview:
+		var what := "den Trank" if _preview_potion else card.title
+		var tname := Battle.tempo_name(card)
+		head.text = "Wenn du %s wirkst  (%s)%s" % [what, tname, "  –  %s rutscht nach hinten!" % foe if pushed else ""]
+		head.add_theme_color_override("font_color", TL_FAST if tname == "Schnell" else (TL_SLOW if tname == "Langsam" else Color(1.0, 0.97, 0.9)))
+	else:
+		head.text = "Nächste Züge"
+		head.add_theme_color_override("font_color", Color(1.0, 0.97, 0.9))
+	var slots: Array = _tl["slots"]
+	for i in TL_SLOTS:
+		var e: Dictionary = order[i]
+		var slot: Dictionary = slots[i]
+		var chip: Panel = slot["chip"]
+		var col := TL_PLAYER if e["player"] else TL_ENEMY
+		var now: bool = i == 0 and (_input_enabled or not e["player"])
+		chip.position = Vector2(left + i * (TL_W + TL_GAP), 40)
+		var sb: StyleBoxFlat = slot["style"]
+		sb.bg_color = col if i > 0 or not preview else col.lightened(0.25)
+		sb.border_color = Color.WHITE if e["pushed"] or now else col.darkened(0.3)
+		sb.set_border_width_all(4 if e["pushed"] else (3 if now else 2))
+		chip.modulate = Color.WHITE if i < 4 else Color(1, 1, 1, 0.75 if i == 4 else 0.55)
+		(slot["label"] as Label).text = "Du" if e["player"] else foe
+
+
+## Kleines Schild unter der Karte: Schnell (früher wieder dran) / Langsam (später).
+func _add_tempo_tag(view: SpellCardView, c: SpellCard) -> void:
+	var tname := Battle.tempo_name(c)
+	if tname == "Normal":
+		return
+	var col := TL_FAST if tname == "Schnell" else TL_SLOW
+	var tag := _panel(view, Rect2(SpellCardView.W * 0.5 - 44.0, SpellCardView.H + 4.0, 88, 24),
+		_flat(col.darkened(0.65), col, 10, 2, 0))
+	var l := _label(tag, Rect2(0, 0, 88, 24), tname, 14, col.lightened(0.4))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", UiFonts.BOLD)

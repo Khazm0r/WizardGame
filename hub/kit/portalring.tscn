@@ -1,0 +1,94 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://hub/shaders/portal.gdshader" id="1_3r674"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jkng2"]
+albedo_color = Color(0.84, 0.83, 0.9, 1)
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_0jlsn"]
+size = Vector3(8, 1, 3)
+
+[sub_resource type="ConcavePolygonShape3D" id="ConcavePolygonShape3D_5t6wj"]
+data = PackedVector3Array(-4, 0.5, 1.5, 4, 0.5, 1.5, -4, -0.5, 1.5, 4, 0.5, 1.5, 4, -0.5, 1.5, -4, -0.5, 1.5, 4, 0.5, -1.5, -4, 0.5, -1.5, 4, -0.5, -1.5, -4, 0.5, -1.5, -4, -0.5, -1.5, 4, -0.5, -1.5, 4, 0.5, 1.5, 4, 0.5, -1.5, 4, -0.5, 1.5, 4, 0.5, -1.5, 4, -0.5, -1.5, 4, -0.5, 1.5, -4, 0.5, -1.5, -4, 0.5, 1.5, -4, -0.5, -1.5, -4, 0.5, 1.5, -4, -0.5, 1.5, -4, -0.5, -1.5, 4, 0.5, 1.5, -4, 0.5, 1.5, 4, 0.5, -1.5, -4, 0.5, 1.5, -4, 0.5, -1.5, 4, 0.5, -1.5, -4, -0.5, 1.5, 4, -0.5, 1.5, -4, -0.5, -1.5, 4, -0.5, 1.5, 4, -0.5, -1.5, -4, -0.5, -1.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_vs0ke"]
+size = Vector3(1.1, 3, 1.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_272ks"]
+size = Vector3(1.1, 3, 1.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_neajw"]
+albedo_color = Color(0.96, 0.76, 0.42, 1)
+metallic = 1.0
+roughness = 0.28
+
+[sub_resource type="TorusMesh" id="TorusMesh_d600p"]
+inner_radius = 3.35
+outer_radius = 3.95
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eynbt"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.85, 0.9, 1, 0.65)
+
+[sub_resource type="TorusMesh" id="TorusMesh_1v5iv"]
+inner_radius = 3.0
+outer_radius = 3.12
+ring_segments = 8
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_slff5"]
+render_priority = 0
+shader = ExtResource("1_3r674")
+shader_parameter/color = null
+shader_parameter/intensity = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_mt0ph"]
+size = Vector2(6.6, 6.6)
+
+[node name="Portalring" type="Node3D" unique_id=2133997356]
+
+[node name="Sockel" type="MeshInstance3D" parent="." unique_id=44883197]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+material_override = SubResource("StandardMaterial3D_jkng2")
+mesh = SubResource("BoxMesh_0jlsn")
+
+[node name="Sockel_col" type="StaticBody3D" parent="Sockel" unique_id=1108248542]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Sockel/Sockel_col" unique_id=482734297]
+shape = SubResource("ConcavePolygonShape3D_5t6wj")
+
+[node name="Stuetze" type="MeshInstance3D" parent="." unique_id=488919572]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.7, 2.5, 0)
+material_override = SubResource("StandardMaterial3D_jkng2")
+mesh = SubResource("BoxMesh_vs0ke")
+
+[node name="@MeshInstance3D@57" type="MeshInstance3D" parent="." unique_id=724743895]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.7, 2.5, 0)
+material_override = SubResource("StandardMaterial3D_jkng2")
+mesh = SubResource("BoxMesh_272ks")
+
+[node name="Ring" type="MeshInstance3D" parent="." unique_id=558697074]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 4.9, 0)
+material_override = SubResource("StandardMaterial3D_neajw")
+mesh = SubResource("TorusMesh_d600p")
+
+[node name="Innenring" type="MeshInstance3D" parent="." unique_id=895845477]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 4.9, 0)
+material_override = SubResource("StandardMaterial3D_eynbt")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_1v5iv")
+
+[node name="Portalflaeche" type="MeshInstance3D" parent="." unique_id=1373823754]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.9, 0)
+material_override = SubResource("ShaderMaterial_slff5")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_mt0ph")
+
+[node name="@OmniLight3D@58" type="OmniLight3D" parent="." unique_id=720593060]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.9, 1.5)
+light_color = Color(0.55, 0.7, 1, 1)
+light_energy = 4.0
+omni_range = 16.0

@@ -1,9 +1,20 @@
 class_name ClassScreen
 extends CanvasLayer
 ## Vor dem Kampf: Klasse und Spezialisierung wählen.
-## Spielbar ist nur, was in SpellLibrary.SPECS einen Zauber-Pool hat.
+## Spielbar ist nur, was in SpellLibrary.SPECS einen Zauber-Pool hat
+## (inzwischen alle 15; der Hinweis "in Arbeit" erscheint nur bei den übrigen).
 
 signal chosen(spec: StringName)
+
+## Gewähltes Kampfsystem: &"classic" (Ansage + Antwort) oder &"timeline" (Zeitleiste).
+## Static, damit die Wahl auch für spätere Kämpfe (ohne Klassenbildschirm) gilt.
+static var combat_mode: StringName = &"classic"
+const MODES := [
+	[&"classic", "Klassisch", "Du und der Gegner seid immer abwechselnd dran."],
+	[&"timeline", "Zeitleiste", "Oben siehst du, wer als Nächstes dran ist. Schnelle Zauber holen dich früher zurück, langsame schieben dich nach hinten."],
+]
+var _mode_btns := {}
+var _mode_info: Label
 
 
 func setup() -> void:
@@ -31,6 +42,52 @@ func setup() -> void:
 		var rect := Rect2(left + (i % 2) * (box_w + gap), top + (i / 2) * (box_h + gap),
 			box_w * 2.0 + gap if last_alone else box_w, 134.0 if last_alone else box_h)
 		_make_box(classes[i], rect, last_alone)
+	_make_mode_switch(vp)
+
+
+## Unten: Umschalter für das Kampfsystem (zum Ausprobieren).
+func _make_mode_switch(vp: Vector2) -> void:
+	var gold := Color(0.93, 0.74, 0.32)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.position = Vector2((vp.x - 620.0) * 0.5, vp.y - 128.0)
+	row.custom_minimum_size = Vector2(620, 40)
+	add_child(row)
+	var head := _label("Kampfsystem:", 22, gold)
+	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(head)
+	for m: Array in MODES:
+		var btn := Button.new()
+		btn.text = m[1]
+		btn.toggle_mode = true
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.custom_minimum_size = Vector2(200, 40)
+		btn.add_theme_font_size_override("font_size", 19)
+		btn.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+		btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.97, 0.88))
+		btn.add_theme_color_override("font_hover_pressed_color", Color(1.0, 0.97, 0.88))
+		btn.add_theme_stylebox_override("normal", _flat(Color(0.09, 0.09, 0.13), Color(1, 1, 1, 0.2), 8, 2, 8))
+		btn.add_theme_stylebox_override("hover", _flat(Color(0.14, 0.13, 0.18), gold.darkened(0.2), 8, 2, 8))
+		btn.add_theme_stylebox_override("pressed", _flat(gold.darkened(0.6), gold, 8, 2, 8))
+		btn.add_theme_stylebox_override("hover_pressed", _flat(gold.darkened(0.5), gold.lightened(0.3), 8, 2, 8))
+		btn.pressed.connect(set_mode.bind(m[0]))
+		row.add_child(btn)
+		_mode_btns[m[0]] = btn
+	_mode_info = _label("", 16, Color(1, 1, 1, 0.65))
+	_mode_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mode_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mode_info.position = Vector2(vp.x * 0.5 - 450.0, vp.y - 80.0)
+	_mode_info.size = Vector2(900, 50)
+	add_child(_mode_info)
+	set_mode(combat_mode)
+
+
+func set_mode(mode: StringName) -> void:
+	combat_mode = mode
+	for m: Array in MODES:
+		(_mode_btns[m[0]] as Button).set_pressed_no_signal(m[0] == mode)
+		if m[0] == mode:
+			_mode_info.text = m[2]
 
 
 func _make_box(cls: Dictionary, rect: Rect2, wide: bool) -> void:
@@ -63,7 +120,7 @@ func _make_box(cls: Dictionary, rect: Rect2, wide: bool) -> void:
 		var info: Dictionary = SpellLibrary.SPECS[spec]
 		var playable := SpellLibrary.is_playable(spec)
 		var btn := Button.new()
-		btn.text = "%s   –   %s%s" % [info["name"], info["tags"], "      ·  spielbar" if playable else ""]
+		btn.text = "%s   –   %s%s" % [info["name"], info["tags"], "" if playable else "      ·  in Arbeit"]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.disabled = not playable

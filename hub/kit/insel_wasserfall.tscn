@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://hub/scripts/floater.gd" id="1_3skwn"]
+[ext_resource type="Shader" path="res://hub/shaders/beam.gdshader" id="2_t1byk"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hjphs"]
+albedo_color = Color(0.46, 0.44, 0.58, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_dg0nb"]
+top_radius = 6.0
+bottom_radius = 5.2
+height = 2.2
+radial_segments = 7
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s58bc"]
+albedo_color = Color(0.36, 0.35, 0.47, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_qw00l"]
+top_radius = 5.2
+bottom_radius = 0.4
+height = 10.0
+radial_segments = 7
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ijasr"]
+top_radius = 2.6
+bottom_radius = 0.2
+height = 5.0
+radial_segments = 6
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_mg21x"]
+size = Vector3(1.6, 1.2, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jkng2"]
+albedo_color = Color(0.84, 0.83, 0.9, 1)
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_5ox3p"]
+size = Vector3(2.6, 7, 2.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_neajw"]
+albedo_color = Color(0.96, 0.76, 0.42, 1)
+metallic = 1.0
+roughness = 0.28
+
+[sub_resource type="PrismMesh" id="PrismMesh_r0yob"]
+size = Vector3(2.6, 2.4, 2.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rqnqp"]
+size = Vector3(1, 3.5, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ep2bn"]
+render_priority = 0
+shader = ExtResource("2_t1byk")
+shader_parameter/color = Color(0.62, 0.72, 1, 1)
+shader_parameter/intensity = 0.9
+shader_parameter/fade_ends = null
+shader_parameter/flow_speed = null
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5p6r8"]
+top_radius = 0.35
+bottom_radius = 0.35
+height = 45.0
+radial_segments = 10
+rings = 1
+
+[node name="InselWasserfall" type="Node3D" unique_id=1131102238]
+script = ExtResource("1_3skwn")
+
+[node name="Fels" type="MeshInstance3D" parent="." unique_id=115489535]
+material_override = SubResource("StandardMaterial3D_hjphs")
+mesh = SubResource("CylinderMesh_dg0nb")
+
+[node name="Spitze" type="MeshInstance3D" parent="." unique_id=508434942]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -6.1, 0)
+material_override = SubResource("StandardMaterial3D_s58bc")
+mesh = SubResource("CylinderMesh_qw00l")
+
+[node name="Zacke" type="MeshInstance3D" parent="." unique_id=416235263]
+transform = Transform3D(0.8471007, -0.18005681, 0.5, 0.2079117, 0.9781476, 0, -0.4890738, 0.10395585, 0.8660254, 3.2, -3, 1.5)
+material_override = SubResource("StandardMaterial3D_s58bc")
+mesh = SubResource("CylinderMesh_ijasr")
+
+[node name="Brocken" type="MeshInstance3D" parent="." unique_id=1171593521]
+transform = Transform3D(0.9097164, -0.0391215, 0.41338307, 0.13613184, 0.96862835, -0.2079117, -0.3922807, 0.24541527, 0.8865028, -3.5, 1.4, 1.8)
+material_override = SubResource("StandardMaterial3D_hjphs")
+mesh = SubResource("BoxMesh_mg21x")
+
+[node name="Turm" type="MeshInstance3D" parent="." unique_id=113159625]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 4.6, -1)
+material_override = SubResource("StandardMaterial3D_jkng2")
+mesh = SubResource("BoxMesh_5ox3p")
+
+[node name="Dach" type="MeshInstance3D" parent="." unique_id=1867460073]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 9.3, -1)
+material_override = SubResource("StandardMaterial3D_neajw")
+mesh = SubResource("PrismMesh_r0yob")
+
+[node name="Saeule" type="MeshInstance3D" parent="." unique_id=1674714966]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2.85, -1.5)
+material_override = SubResource("StandardMaterial3D_jkng2")
+mesh = SubResource("BoxMesh_rqnqp")
+
+[node name="Lichtfall" type="MeshInstance3D" parent="." unique_id=1861895348]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, -21.5, 0.5)
+material_override = SubResource("ShaderMaterial_ep2bn")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_5p6r8")

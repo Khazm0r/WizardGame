@@ -1,0 +1,89 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_didjy"]
+albedo_color = Color(0.36, 0.31, 0.38, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fte3u"]
+top_radius = 0.3
+bottom_radius = 0.55
+height = 4.5
+radial_segments = 8
+rings = 1
+
+[sub_resource type="ConcavePolygonShape3D" id="ConcavePolygonShape3D_ae5j3"]
+data = PackedVector3Array(0, 2.25, 0.29999998, 0.2121, 2.25, 0.2121, 0, 0, 0.42499998, 0.2121, 2.25, 0.2121, 0.3005, 0, 0.3005, 0, 0, 0.42499998, 0.2121, 2.25, 0.2121, 0.29999998, 2.25, 0, 0.3005, 0, 0.3005, 0.29999998, 2.25, 0, 0.42499998, 0, 0, 0.3005, 0, 0.3005, 0.29999998, 2.25, 0, 0.2121, 2.25, -0.2121, 0.42499998, 0, 0, 0.2121, 2.25, -0.2121, 0.3005, 0, -0.3005, 0.42499998, 0, 0, 0.2121, 2.25, -0.2121, 0, 2.25, -0.29999998, 0.3005, 0, -0.3005, 0, 2.25, -0.29999998, 0, 0, -0.42499998, 0.3005, 0, -0.3005, 0, 2.25, -0.29999998, -0.2121, 2.25, -0.2121, 0, 0, -0.42499998, -0.2121, 2.25, -0.2121, -0.3005, 0, -0.3005, 0, 0, -0.42499998, -0.2121, 2.25, -0.2121, -0.29999998, 2.25, 0, -0.3005, 0, -0.3005, -0.29999998, 2.25, 0, -0.42499998, 0, 0, -0.3005, 0, -0.3005, -0.29999998, 2.25, 0, -0.2121, 2.25, 0.2121, -0.42499998, 0, 0, -0.2121, 2.25, 0.2121, -0.3005, 0, 0.3005, -0.42499998, 0, 0, -0.2121, 2.25, 0.2121, 0, 2.25, 0.29999998, -0.3005, 0, 0.3005, 0, 2.25, 0.29999998, 0, 0, 0.42499998, -0.3005, 0, 0.3005, 0, 0, 0.42499998, 0.3005, 0, 0.3005, 0, -2.25, 0.55, 0.3005, 0, 0.3005, 0.38889998, -2.25, 0.38889998, 0, -2.25, 0.55, 0.3005, 0, 0.3005, 0.42499998, 0, 0, 0.38889998, -2.25, 0.38889998, 0.42499998, 0, 0, 0.55, -2.25, 0, 0.38889998, -2.25, 0.38889998, 0.42499998, 0, 0, 0.3005, 0, -0.3005, 0.55, -2.25, 0, 0.3005, 0, -0.3005, 0.38889998, -2.25, -0.38889998, 0.55, -2.25, 0, 0.3005, 0, -0.3005, 0, 0, -0.42499998, 0.38889998, -2.25, -0.38889998, 0, 0, -0.42499998, 0, -2.25, -0.55, 0.38889998, -2.25, -0.38889998, 0, 0, -0.42499998, -0.3005, 0, -0.3005, 0, -2.25, -0.55, -0.3005, 0, -0.3005, -0.38889998, -2.25, -0.38889998, 0, -2.25, -0.55, -0.3005, 0, -0.3005, -0.42499998, 0, 0, -0.38889998, -2.25, -0.38889998, -0.42499998, 0, 0, -0.55, -2.25, 0, -0.38889998, -2.25, -0.38889998, -0.42499998, 0, 0, -0.3005, 0, 0.3005, -0.55, -2.25, 0, -0.3005, 0, 0.3005, -0.38889998, -2.25, 0.38889998, -0.55, -2.25, 0, -0.3005, 0, 0.3005, 0, 0, 0.42499998, -0.38889998, -2.25, 0.38889998, 0, 0, 0.42499998, 0, -2.25, 0.55, -0.38889998, -2.25, 0.38889998, 0, 2.25, 0, 0.2121, 2.25, 0.2121, 0, 2.25, 0.29999998, 0, 2.25, 0, 0.29999998, 2.25, 0, 0.2121, 2.25, 0.2121, 0, 2.25, 0, 0.2121, 2.25, -0.2121, 0.29999998, 2.25, 0, 0, 2.25, 0, 0, 2.25, -0.29999998, 0.2121, 2.25, -0.2121, 0, 2.25, 0, -0.2121, 2.25, -0.2121, 0, 2.25, -0.29999998, 0, 2.25, 0, -0.29999998, 2.25, 0, -0.2121, 2.25, -0.2121, 0, 2.25, 0, -0.2121, 2.25, 0.2121, -0.29999998, 2.25, 0, 0, 2.25, 0, 0, 2.25, 0.29999998, -0.2121, 2.25, 0.2121, 0, -2.25, 0, 0, -2.25, 0.55, 0.38889998, -2.25, 0.38889998, 0, -2.25, 0, 0.38889998, -2.25, 0.38889998, 0.55, -2.25, 0, 0, -2.25, 0, 0.55, -2.25, 0, 0.38889998, -2.25, -0.38889998, 0, -2.25, 0, 0.38889998, -2.25, -0.38889998, 0, -2.25, -0.55, 0, -2.25, 0, 0, -2.25, -0.55, -0.38889998, -2.25, -0.38889998, 0, -2.25, 0, -0.38889998, -2.25, -0.38889998, -0.55, -2.25, 0, 0, -2.25, 0, -0.55, -2.25, 0, -0.38889998, -2.25, 0.38889998, 0, -2.25, 0, -0.38889998, -2.25, 0.38889998, 0, -2.25, 0.55)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jfig4"]
+albedo_color = Color(0.47, 0.33, 0.72, 1)
+roughness = 0.85
+emission_enabled = true
+emission = Color(0.3, 0.18, 0.5, 1)
+emission_energy_multiplier = 0.35
+
+[sub_resource type="SphereMesh" id="SphereMesh_ia7qv"]
+radius = 2.5
+height = 5.0
+radial_segments = 14
+rings = 7
+
+[sub_resource type="SphereMesh" id="SphereMesh_a8aya"]
+radius = 1.9
+height = 3.8
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_5gi8o"]
+radius = 2.0
+height = 4.0
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_kyixc"]
+radius = 1.6
+height = 3.2
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_xmkte"]
+radius = 1.5
+height = 3.0
+radial_segments = 12
+rings = 6
+
+[node name="BaumLila" type="Node3D" unique_id=2051791751]
+
+[node name="Stamm" type="MeshInstance3D" parent="." unique_id=127844190]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0)
+material_override = SubResource("StandardMaterial3D_didjy")
+mesh = SubResource("CylinderMesh_fte3u")
+
+[node name="Stamm_col" type="StaticBody3D" parent="Stamm" unique_id=689131]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stamm/Stamm_col" unique_id=62546611]
+shape = SubResource("ConcavePolygonShape3D_ae5j3")
+
+[node name="Krone" type="MeshInstance3D" parent="." unique_id=273577604]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.4, 0)
+material_override = SubResource("StandardMaterial3D_jfig4")
+mesh = SubResource("SphereMesh_ia7qv")
+
+[node name="@MeshInstance3D@68" type="MeshInstance3D" parent="." unique_id=466706058]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 4.5, 0.6)
+material_override = SubResource("StandardMaterial3D_jfig4")
+mesh = SubResource("SphereMesh_a8aya")
+
+[node name="@MeshInstance3D@69" type="MeshInstance3D" parent="." unique_id=1312234619]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 4.7, -0.5)
+material_override = SubResource("StandardMaterial3D_jfig4")
+mesh = SubResource("SphereMesh_5gi8o")
+
+[node name="@MeshInstance3D@70" type="MeshInstance3D" parent="." unique_id=1957684681]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 6.8, -0.4)
+material_override = SubResource("StandardMaterial3D_jfig4")
+mesh = SubResource("SphereMesh_kyixc")
+
+[node name="@MeshInstance3D@71" type="MeshInstance3D" parent="." unique_id=1054578113]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 4.4, 1.6)
+material_override = SubResource("StandardMaterial3D_jfig4")
+mesh = SubResource("SphereMesh_xmkte")

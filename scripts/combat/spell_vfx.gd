@@ -153,3 +153,30 @@ static func floating_text(parent: Node3D, pos: Vector3, text: String, color: Col
 	tw.tween_property(l, "modulate:a", 0.0, 0.45).set_delay(1.1)
 	tw.tween_property(l, "outline_modulate:a", 0.0, 0.45).set_delay(1.1)
 	_free_later(l, 1.7)
+
+
+## Leuchtende, sanft schwebende Kugel (Platzhalter für beschworene Verbündete).
+static func orb(parent: Node3D, color: Color) -> Node3D:
+	var root := Node3D.new()
+	parent.add_child(root)
+	var ball := MeshInstance3D.new()
+	ball.mesh = _spark_mesh(color.lightened(0.2), 0.22)
+	root.add_child(ball)
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = 2.0
+	light.omni_range = 3.0
+	root.add_child(light)
+	var glow := CPUParticles3D.new()
+	glow.amount = 24
+	glow.lifetime = 0.8
+	glow.mesh = _spark_mesh(color, 0.05)
+	glow.spread = 180.0
+	glow.initial_velocity_min = 0.1
+	glow.initial_velocity_max = 0.4
+	glow.gravity = Vector3(0, 0.6, 0)
+	root.add_child(glow)
+	var tw := ball.create_tween().set_loops()
+	tw.tween_property(ball, "position:y", 0.15, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(ball, "position:y", -0.15, 0.9).set_trans(Tween.TRANS_SINE)
+	return root
