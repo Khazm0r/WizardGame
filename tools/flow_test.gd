@@ -107,6 +107,8 @@ func _battle(main: Node) -> void:
 	# Beute einstecken
 	for i in 40:
 		await _wait(0.25)
+		if not is_instance_valid(main):
+			break   # Kampfszene schon verlassen (keine Beute)
 		var pops := main.find_children("*", "LootPopup", true, false)
 		if not pops.is_empty():
 			await _wait(0.8)

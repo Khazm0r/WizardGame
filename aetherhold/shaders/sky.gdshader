@@ -12,6 +12,10 @@ uniform sampler2D cloud_noise : filter_linear_mipmap, repeat_enable;
 uniform float sun_size = 0.035;
 // 0 = Ruhe, 1 = Angriff in Akt 3 (wird von hub.gd gesetzt)
 uniform float attack = 0.0;
+// Nacht: ab welcher Höhe Sterne erscheinen, wie viele, und ein violett-blaues Nebelband (0 = aus)
+uniform float star_start = 0.45;
+uniform float star_amount = 1.0;
+uniform float nebula = 0.0;
 
 void sky() {
 	vec3 dir = EYEDIR;
@@ -48,8 +52,21 @@ void sky() {
 
 	// Sterne oben
 	vec2 sp = floor(dir.xz / max(y, 0.05) * 140.0);
+	float tw = 0.6 + 0.4 * sin(TIME * 1.7 + fract(sin(dot(sp, vec2(4.1, 7.3))) * 99.0) * 6.28);
 	float star = step(0.9965, fract(sin(dot(sp, vec2(12.9898, 78.233))) * 43758.5453));
-	col += star * smoothstep(0.45, 0.9, y) * (0.5 + attack);
+	col += star * tw * smoothstep(star_start, star_start + 0.25, y) * (0.5 + attack) * star_amount;
+	// feinere, schwächere Sterne
+	vec2 sp2 = floor(dir.xz / max(y, 0.05) * 320.0);
+	float star2 = step(0.993, fract(sin(dot(sp2, vec2(39.34, 11.13))) * 24634.63));
+	col += star2 * 0.25 * smoothstep(star_start, star_start + 0.3, y) * star_amount;
+	// Nebelband quer über den Himmel
+	if (nebula > 0.0 && y > 0.0) {
+		vec2 nu = dir.xz / (y + 0.35) * 0.35;
+		float nb = texture(cloud_noise, nu + vec2(0.13, TIME * 0.0006)).r * 0.65 + texture(cloud_noise, nu * 3.1).r * 0.35;
+		float across = exp(-pow(dot(normalize(dir), normalize(vec3(0.8, 0.55, -0.25))), 2.0) * 9.0);
+		float neb = smoothstep(0.38, 0.85, nb) * across * smoothstep(0.02, 0.2, y);
+		col += mix(vec3(0.12, 0.05, 0.22), vec3(0.05, 0.16, 0.3), nb) * neb * 1.6 * nebula;
+	}
 
 	COLOR = col;
 }

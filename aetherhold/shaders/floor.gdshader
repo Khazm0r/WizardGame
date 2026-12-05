@@ -6,6 +6,9 @@ uniform vec3 base_a : source_color = vec3(0.95, 0.93, 0.99);
 uniform vec3 base_b : source_color = vec3(0.78, 0.75, 0.91);
 uniform vec3 line_color : source_color = vec3(0.66, 0.62, 0.84);
 uniform float ring_spacing = 2.4;
+// Fugen glimmen wie Aether-Runen (Energie 0 = aus)
+uniform vec3 line_glow : source_color = vec3(0.45, 0.7, 1.0);
+uniform float line_glow_energy = 0.0;
 
 varying vec3 wpos;
 
@@ -28,4 +31,5 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 0.12 + n * 0.12;
 	SPECULAR = 0.6;
+	EMISSION = line_glow * lines * line_glow_energy * (0.75 + 0.25 * sin(TIME * 0.8 + r * 0.35));
 }

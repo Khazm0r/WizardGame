@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/world/expedition_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://viking/scripts/viking_arena.gd" id="2_viking"]
-[ext_resource type="Script" path="res://hub/scripts/player.gd" id="3_player"]
+[ext_resource type="Script" path="res://scripts/world/hub_player.gd" id="3_player"]
 [ext_resource type="Script" path="res://scripts/character/modular_character.gd" id="4_char"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]

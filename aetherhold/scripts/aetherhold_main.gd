@@ -42,8 +42,12 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--aethershot="):
 			_shot = arg.trim_prefix("--aethershot=")
+		elif arg.begins_with("--hubviews="):
+			_take_views(arg.trim_prefix("--hubviews="))
 	if _shot != "":
 		_take_test_shots()
+	# Mondnacht-Stimmung (Himmel, Licht, Nebel, Oberflächen). Zeile raus = alte helle Goldene Stunde.
+	preload("res://aetherhold/scripts/aetherhold_mood.gd").apply(self)
 	super._ready()
 
 
@@ -165,6 +169,9 @@ func _take_test_shots() -> void:
 	await _snap("ausruestung")
 	_gear.close()
 	await get_tree().create_timer(0.5).timeout
+	if "--hubonly" in OS.get_cmdline_user_args():   # nur Hub-Bilder, keine Reise
+		get_tree().quit()
+		return
 	# Echte Reise: an den Frost-Anker treten, E, Ladebildschirm -> Hrimfjord -> Kampf -> zurück
 	for a in $Anchors.get_children():
 		if a.shard_id == "frost":
@@ -180,6 +187,34 @@ func _take_test_shots() -> void:
 		await get_tree().create_timer(0.5).timeout
 		print("Aethershot: Figur bei Reise: ", player.global_position)
 		await _snap("reise")
+
+
+## --hubviews=<Präfix>: Übersichtsbilder aus festen Blickwinkeln (Position, Blickrichtung, Neigung, Abstand).
+func _take_views(prefix: String) -> void:
+	var views := [
+		["ankunft", Vector3(0, 0, 50), 0.0, -0.15, 7.0],
+		["platz_hoch", Vector3(0, 0, 34), 0.0, -0.45, 18.0],
+		["pfeiler", Vector3(0, 0, 16), 0.0, 0.25, 6.0],
+		["anker_links", Vector3(-10, 0, 12), 0.9, -0.2, 7.0],
+		["anker_rechts", Vector3(10, 0, 12), -0.9, -0.2, 7.0],
+		["hinten", Vector3(0, 0, -20), PI, -0.25, 10.0],
+		["vogel", Vector3(0, 0, 40), 0.0, -0.8, 18.0],
+	]
+	await get_tree().create_timer(6.0).timeout
+	_shot = prefix
+	ui.title.modulate.a = 0.0
+	ui.subtitle.modulate.a = 0.0
+	$UI/Help.visible = false
+	var arm := player.get_node("Pivot/SpringArm3D") as SpringArm3D
+	for v in views:
+		player.set_physics_process(false)
+		player.global_position = v[1]
+		player.get_node("Pivot").rotation.y = v[2]
+		arm.rotation.x = v[3]
+		arm.spring_length = v[4]
+		await get_tree().create_timer(1.2).timeout
+		await _snap(v[0])
+	get_tree().quit()
 
 
 func _snap(tag: String) -> void:

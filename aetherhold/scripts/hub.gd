@@ -20,6 +20,7 @@ var busy := false
 var _sky_mat: ShaderMaterial
 var _calm := {}
 var _attack_tw: Tween
+var _spinners: Array = []   # [Node3D, Achse, Geschwindigkeit]
 
 
 func _ready() -> void:
@@ -32,10 +33,22 @@ func _ready() -> void:
 		"sun": sun.light_color,
 		"ambient": env.ambient_light_color,
 	}
+	# drehende Teile aus den Blender-Modellen
+	for entry in [["Kern_RingA", Vector3.UP, 0.35], ["Kern_RingB", Vector3.UP, -0.25], ["Echo_Kristall", Vector3.UP, 0.8]]:
+		var n := find_child(entry[0], true, false) as Node3D
+		if n:
+			_spinners.append([n, entry[1], entry[2]])
+	for n in $Outer.find_children("Kristall*", "Node3D", true, false):
+		_spinners.append([n, Vector3.UP, 0.6])
 	_apply_progress(false)
 	_apply_attack(false)
 	await get_tree().create_timer(0.6).timeout
 	ui.show_title("Aetherhold", "Der Kranz der Tore", 3.5)
+
+
+func _process(delta: float) -> void:
+	for s in _spinners:
+		(s[0] as Node3D).rotate(s[1], s[2] * delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:

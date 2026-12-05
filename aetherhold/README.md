@@ -1,8 +1,9 @@
 # Aetherwake – Aetherhold (Main-Hub-Prototyp)
 
 Begehbarer Prototyp des Main Hubs **Aetherhold** für Godot 4.7, getestet mit Godot 4.7.2.
-Alles ist aus Godot-Grundformen, Shadern und Partikeln gebaut. Es gibt keine externen Assets,
-das Projekt läuft also sofort und lässt sich später Stück für Stück durch eure Meshy-Modelle ersetzen.
+Die Gebäude, Anker, Bäume und Kleinteile stammen aus dem **Blender-Baukasten**
+(`aetherwake_hub_kit.py`) und liegen als .glb in `assets/models/`. Platz, Brücken, Treppe,
+Himmel, Strahlen und Effekte sind in Godot gebaut.
 
 ## Starten
 
@@ -49,6 +50,28 @@ scripts/shard_gate.gd    Edelsteine im Shard-Tor
 scripts/spin.gd, bob.gd, flicker.gd   kleine Animationen
 shaders/                 Himmel, Wolkenmeer, Strahlen, Portale, Nordlicht, Boden
 ```
+
+## Modelle aus dem Blender-Baukasten
+
+27 Modelle in `assets/models/`: sechs Shard-Anker, Aether-Pfeiler, Shard-Tor, fünf Ordenshallen,
+Ratssaal, Archiv, Schmiede, drei Marktstände, Arena der Echos, Balustrade, Laterne, Bannermast,
+zwei Lavendelbäume und zwei Inselfelsen.
+
+**Neu exportieren:** Im Blender-Skript `EXPORT_DIR` auf den Ordner `assets/models/` dieses Projekts setzen
+und das Skript ausführen. Godot lädt die geänderten Modelle beim nächsten Fokus automatisch neu.
+
+**Namen, auf die die Godot-Skripte achten** (beim Umbauen in Blender bitte beibehalten):
+
+| Name im Modell | Wofür |
+| --- | --- |
+| `Portal` | bekommt in Godot den Portal-Shader |
+| `Kristall`, `Kristall_Splitter` | drehen sich im Anker, Ursprung in der Kristallmitte |
+| `Gimbal_A`, `Gimbal_B` | Messingringe am Archiv-Anker, drehen sich |
+| `Gem_<shard>` | Edelsteine im Shard-Tor, leuchten bei Fortschritt |
+| `Kern_RingA`, `Kern_RingB`, `Echo_Kristall` | drehen sich im Pfeiler und in der Arena |
+| Endung `-col` (z. B. `Sitzreihen-col`) | Godot erzeugt daraus automatisch Kollisionen |
+
+Alles mit Leucht-Material im Anker erlischt automatisch, solange der Shard gesperrt ist.
 
 ## Anpassen
 
