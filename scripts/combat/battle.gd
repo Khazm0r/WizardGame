@@ -399,7 +399,7 @@ static func tempo(card: SpellCard) -> int:
 		return TEMPO_FAST
 	if card.kind == K.FINISHER or card.get_meta(&"ultimate", false):
 		return TEMPO_SLOW
-	if card.cost >= 2 and card.kind == K.DAMAGE:
+	if (card.cost >= 2 and card.kind == K.DAMAGE) or card.stop_time:
 		return TEMPO_HEAVY
 	return TEMPO_NORMAL
 
@@ -881,11 +881,17 @@ func move_card(move: Dictionary) -> SpellCard:
 		_:
 			if move.has("heal"):
 				c.kind = K.HEAL
+				c.power = int(move["heal"])
 				c.effect = "+%d Leben" % move["heal"]
 			elif move.get("hits", 1) > 1:
 				c.effect = "%d × %d Schaden" % [move["hits"], move_damage(move)]
 			else:
 				c.effect = "%d Schaden" % move_damage(move)
+			if not move.has("heal"):   # für das Schadenssymbol auf der Karte
+				c.power = move_damage(move)
+				c.hits = int(move.get("hits", 1))
+	if move["intent"] == I.GUARD:
+		c.block = GUARD_BLOCK
 	return c
 
 

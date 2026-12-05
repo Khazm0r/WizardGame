@@ -1,7 +1,7 @@
 class_name LoadoutScreen
 extends CanvasLayer
 ## Zauberwahl: LOADOUT_SIZE Zauber aus dem Pool der Klasse auswählen.
-## Unten links lassen sich die „später erlernbaren“ Kombi-Zauber ansehen (noch nicht wählbar).
+## Unten links lassen sich die „später erlernbaren“ Doppel-Zauber ansehen (noch nicht wählbar).
 
 signal confirmed(ids: Array)
 
@@ -69,14 +69,14 @@ func setup(class_title: String, pool: Array, preselected: Array, button_text := 
 	if not later.is_empty():
 		_later_btn = _button("", Vector2(300, 44), 15)
 		_later_btn.position = Vector2(30, vp.y - 74)
-		_later_btn.tooltip_text = "Kombi-Zauber mit mehreren Wirkungen.\nSie kommen später ins Spiel und sind jetzt noch nicht wählbar."
+		_later_btn.tooltip_text = "Zauber mit zwei Wirkungen gleichzeitig.\nSie kommen später ins Spiel und sind jetzt noch nicht wählbar."
 		_later_btn.pressed.connect(_toggle_later)
 		add_child(_later_btn)
 	_update()
 
 
 func _grid_pos(i: int, n: int, vp: Vector2) -> Vector2:
-	var per_row := 5 if n > 8 else 4
+	var per_row := 6 if n > 10 else (5 if n > 8 else 4)
 	var gap := Vector2(SpellCardView.W + 34.0, SpellCardView.H + 40.0)
 	var rows := ceili(n / float(per_row))
 	var in_row := mini(per_row, n - (i / per_row) * per_row)   # letzte Reihe mittig
@@ -115,7 +115,7 @@ func _update() -> void:
 	var n := _selected.size()
 	if _showing_later:
 		_title.text = "%s – später erlernbar" % _class_title
-		_count.text = "Kombi-Zauber: noch nicht wählbar"
+		_count.text = "Doppel-Zauber: noch nicht wählbar"
 	else:
 		_title.text = "%s – wähle %d von %d Zaubern" % [_class_title, SpellLibrary.LOADOUT_SIZE, _pool_size]
 		_count.text = "%d / %d gewählt" % [n, SpellLibrary.LOADOUT_SIZE]

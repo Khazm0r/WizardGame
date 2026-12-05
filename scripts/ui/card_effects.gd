@@ -121,7 +121,14 @@ static func effects(c: SpellCard) -> Array[Dictionary]:
 ## Unterbrechen, Brand, Frost, Beschwörung … Leer nur bei Gegnerzügen.
 static func headline(c: SpellCard) -> Dictionary:
 	const K := SpellCard.Kind
-	if c.action_type >= 0:
+	if c.action_type >= 0:   # Gegnerzug: Schaden, Heilung oder Deckung als Symbol
+		if c.kind == K.DAMAGE and c.power > 0:
+			var et := str(c.power) if c.hits <= 1 else "%d×%d" % [c.hits, c.power]
+			return _chip(&"dmg", et, DMG, "%s Schaden" % et)
+		if c.kind == K.HEAL and c.power > 0:
+			return _chip(&"heal", "+%d" % c.power, HEALC, "Heilt sich um %d Leben" % c.power)
+		if c.kind == K.SHIELD:
+			return _chip(&"shield", "−%d%%" % roundi(c.block * 100.0), SHIELDC, "Deckung: deine Treffer machen halben Schaden")
 		return {}
 	if c.trap:
 		return _chip(&"trap", str(Battle.TRAP_DMG), Color(1.0, 0.55, 0.2), "Falle: %d Schaden im nächsten Zug" % Battle.TRAP_DMG)
