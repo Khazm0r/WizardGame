@@ -571,12 +571,30 @@ func _polish(root: Node) -> void:
 			mi.set_surface_override_material(s, _mat_cache[src])
 
 
+## Fototexturen (ambientCG, tools/ostasien_fototexturen.gd): Material -> [Rauheitsbild, UV-Faktor].
+## Das Kit legt meist 2 m Fläche auf eine Texturkachel, die Fotos zeigen 0,8 m (Holz) bis 2 m (Putz, Fels);
+## der Faktor bringt Maserung, Grashalme und Erdkrumen auf echte Größe.
+const PHOTO := {
+	"Holz_Rot_Lack": ["holz_rot_rough.jpg", 2.5],
+	"Holz_Dunkel": ["holz_dunkel_rough.jpg", 2.5],
+	"Holz_Hell": ["holz_hell_rough.jpg", 1.2],
+	"Putz": ["putz_rough.jpg", 1.0],
+	"Fels": ["fels_rough.jpg", 0.8],
+	"Rasen": ["gras_rough.jpg", 2.8],
+	"Erde": ["erde_rough.jpg", 2.8],
+}
+
 static func _polished(src: StandardMaterial3D) -> StandardMaterial3D:
 	var m := src.duplicate() as StandardMaterial3D
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if PHOTO.has(src.resource_name) and src.albedo_texture != null:
+		var p: Array = PHOTO[src.resource_name]
+		m.roughness_texture = load(TEX + p[0])
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.uv1_scale = Vector3(p[1], p[1], 1.0)
 	match src.resource_name:
 		"Holz_Rot_Lack", "Lack_Schwarz", "Lack_Gruen":
-			m.roughness = 0.4
+			m.roughness = 1.0 if m.roughness_texture else 0.4
 			m.clearcoat_enabled = true
 			m.clearcoat = 0.55
 			m.clearcoat_roughness = 0.22
@@ -590,7 +608,7 @@ static func _polished(src: StandardMaterial3D) -> StandardMaterial3D:
 		"Putz":
 			m.roughness = 0.93
 		"Holz_Dunkel", "Holz_Hell":
-			m.roughness = 0.7
+			m.roughness = 1.0
 		"Gold":
 			m.metallic = 1.0
 			m.roughness = 0.3

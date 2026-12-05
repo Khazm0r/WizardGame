@@ -1,0 +1,10 @@
+Fototexturen (CC0, ambientCG.com, 2K-JPG), übernommen mit tools/ostasien_fototexturen.gd:
+  holz_dunkel  <- Wood051
+  holz_hell    <- Wood049
+  holz_rot     <- Wood049 (rot eingefärbt)
+  putz         <- Plaster001
+  fels         <- Rock030
+  gras         <- Grass004
+  erde         <- Ground048
+Farben wurden an die vorherigen Kit-Texturen angeglichen.
+Stein, Dachziegel und alle übrigen Texturen: Ostasien-Kit bzw. tools/ostasien_texturen.gd.
