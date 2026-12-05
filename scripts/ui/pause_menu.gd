@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Autoload „PauseMenu“: Esc öffnet das Menü (Fortsetzen, Einstellungen, Zum Hub, Spiel beenden).
 ## Das Spiel steht still, solange es offen ist. Esc schließt es wieder.
 
-const HUB_SCENE := "res://hub/scenes/hub.tscn"
+const HUB_SCENE := "res://aetherhold/scenes/aetherhold.tscn"
 const EMBLEM_PATH := "res://assets/ui/pause_emblem.png"
 const BLUR := preload("res://scripts/ui/pause_blur.gdshader")
 const GOLD := GearScreen.GOLD

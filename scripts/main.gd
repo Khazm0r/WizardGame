@@ -153,7 +153,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				Expedition.current = -1
 				_leave_to_world()
 			else:
-				SceneLoader.change_scene("res://hub/scenes/hub.tscn")
+				SceneLoader.change_scene("res://aetherhold/scenes/aetherhold.tscn")
 
 
 func _wait(seconds: float) -> void:
@@ -266,7 +266,7 @@ func _finish_expedition(won: bool) -> void:
 	await _wait(0.8 if not drops.is_empty() else 2.5)
 	if boss:
 		Expedition.reset()
-		SceneLoader.change_scene("res://hub/scenes/hub.tscn")
+		SceneLoader.change_scene("res://aetherhold/scenes/aetherhold.tscn")
 	else:
 		_leave_to_world()
 

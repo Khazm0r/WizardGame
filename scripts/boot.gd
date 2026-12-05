@@ -2,7 +2,7 @@ extends Control
 ## Startszene: schwarzer Hintergrund, dann über den Ladebildschirm in den Hub.
 ## Automatische Tests (--screenshot=...) springen wie bisher direkt in den Kampf.
 
-const HUB_SCENE := "res://hub/scenes/hub.tscn"
+const HUB_SCENE := "res://aetherhold/scenes/aetherhold.tscn"
 const BATTLE_SCENE := "res://scenes/main.tscn"
 
 

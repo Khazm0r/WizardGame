@@ -6,7 +6,7 @@ class_name Expedition
 ## Alles statisch, damit es einen Szenenwechsel überlebt.
 
 const BATTLE_SCENE := "res://scenes/main.tscn"
-const HUB_SCENE := "res://hub/scenes/hub.tscn"
+const HUB_SCENE := "res://aetherhold/scenes/aetherhold.tscn"
 const BOSS := 3   ## Index des Bosses in ENEMIES (jedes Gebiet: 3 Wächter + Boss)
 
 ## Gebiet 0 – Wald der Lebenshexe.

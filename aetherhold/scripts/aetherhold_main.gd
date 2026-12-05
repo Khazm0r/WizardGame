@@ -1,0 +1,184 @@
+extends "res://aetherhold/scripts/hub.gd"
+## Aetherhold als Main-Hub des Spiels (Experiment).
+## Baut auf dem Asset-Skript hub.gd auf und hängt das Spiel daran:
+##  - Shard-Anker -> echte Gebiete (Expedition.LEVELS) über den Ladebildschirm
+##  - Rückkehr aus dem Gebiet: man steht vor dem Anker, durch den man gereist ist
+##  - I: Ausrüstung · B: Rucksack · Tab: Übersicht · E: benutzen · H: Hilfe · F12: Screenshot
+## Die Demo-Tasten des Assets (U: Shard freischalten, K: Angriff) sind hier aus.
+
+## Welcher Anker führt in welches Gebiet (Index in Expedition.LEVELS).
+## Farben passen zu den alten Shard-Toren: blau = Wald der Lebenshexe, grün = Urwald.
+const SHARD_LEVELS := {"frost": 0, "hain": 1}
+## Merkt sich, durch welchen Anker man gereist ist (für die Rückkehr)
+const RETURN_META := &"aetherhold_return_anchor"
+
+var _gear: CanvasLayer      ## offenes Fenster: Ausrüstung (I), Übersicht (Tab) oder Rucksack (B)
+var _shot := ""             ## Testmodus: --aethershot=<Pfad-Präfix> macht Testbilder und beendet
+
+
+func _ready() -> void:
+	# Vor hub.gd: Anker umbenennen und freischalten, damit Schild und Farben gleich stimmen
+	unlocked.clear()
+	for a in $Anchors.get_children():
+		if SHARD_LEVELS.has(a.shard_id):
+			var lvl: int = SHARD_LEVELS[a.shard_id]
+			a.display_name = str(Expedition.LEVELS[lvl]["name"])
+			if ResourceLoader.exists(str(Expedition.LEVELS[lvl]["world"])):
+				unlocked.append(a.shard_id)
+	$UI/Help.text = "AETHERHOLD\nWASD laufen   Shift rennen   Leertaste springen   Maus umsehen   Mausrad Zoom\n" \
+		+ "E benutzen (Shard-Anker, Hallen …)   I Ausrüstung   B Rucksack   Tab Übersicht   Esc Menü   H Hilfe aus/an"
+	_place_player_on_return()
+	player.get_node("Pivot/SpringArm3D/Camera3D").make_current()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--aethershot="):
+			_shot = arg.trim_prefix("--aethershot=")
+	if _shot != "":
+		_take_test_shots()
+	super._ready()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if busy or (_gear != null and not _gear is Backpack):
+		return
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	# Rucksack offen: eine dieser Tasten schließt ihn zuerst (nur ein Fenster auf einmal)
+	if _gear is Backpack:
+		if event.keycode not in [KEY_I, KEY_TAB, KEY_E]:
+			return
+		(_gear as Backpack).close()
+	match event.keycode:
+		KEY_E:
+			if focus:
+				focus.interact(self)
+		KEY_I:
+			_open_gear()
+		KEY_B:
+			_open_gear(Backpack.new())
+		KEY_TAB:
+			_open_gear(StatsScreen.new())
+		KEY_F12:
+			var path := "user://aetherhold_%d.png" % Time.get_unix_time_from_system()
+			get_viewport().get_texture().get_image().save_png(path)
+			print("Screenshot gespeichert: ", ProjectSettings.globalize_path(path))
+
+
+# ---------------------------------------------------------------- Ausrüstung
+
+func _open_gear(screen: CanvasLayer = null) -> void:
+	_gear = screen if screen != null else GearScreen.new()
+	add_child(_gear)
+	if not _gear is Backpack:            # beim Rucksack darf man weiterlaufen
+		ui.set_prompt("")
+		player.set_physics_process(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_gear.closed.connect(func() -> void:
+		_gear = null
+		player.set_physics_process(true)
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if focus:
+			ui.set_prompt(focus.get_prompt()))
+
+
+# ---------------------------------------------------------------- Shard-Anker -> Gebiete
+
+func travel(anchor: Node3D) -> void:
+	if not SHARD_LEVELS.has(anchor.shard_id):
+		super.travel(anchor)   # Anker ohne Gebiet: Platzhalter-Reise des Assets
+		return
+	var lvl: int = SHARD_LEVELS[anchor.shard_id]
+	busy = true
+	player.frozen = true
+	ui.set_prompt("")
+	Engine.set_meta(RETURN_META, anchor.shard_id)
+	Expedition.start(lvl)   # neue Runde im Gebiet hinter diesem Anker: 3 Wächter + Boss
+	# Die Figur steigt im Licht des Ankers auf, dann Ladebildschirm -> Gebiet
+	var tw := create_tween()
+	tw.tween_property(player, "global_position", player.global_position + Vector3(0, 6, 0), 1.2) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await tw.finished
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	SceneLoader.change_scene(Expedition.WORLD_SCENE)
+
+
+## Kommt man aus einem Gebiet zurück, steht man vor dem Anker, durch den man gereist ist.
+func _place_player_on_return() -> void:
+	if not Engine.has_meta(RETURN_META):
+		return
+	var id: String = Engine.get_meta(RETURN_META)
+	Engine.remove_meta(RETURN_META)
+	for a in $Anchors.get_children():
+		if a.shard_id == id:
+			_stand_before(a, 5.0)
+			return
+
+
+## Stellt die Figur vor einen Anker, Blick zum Anker.
+func _stand_before(anchor: Node3D, dist: float) -> void:
+	var p: Vector3 = anchor.to_global(Vector3(0, 0.6, dist))
+	player.global_position = p
+	player.velocity = Vector3.ZERO
+	var look := anchor.global_position - p
+	var yaw := atan2(-look.x, -look.z)
+	player.get_node("Pivot").rotation.y = yaw
+	player.get_node("Body").rotation.y = yaw + PI
+
+
+# ---------------------------------------------------------------- Testbilder
+
+## --aethershot=<Präfix>: Startblick, je ein Bild vor den Gebiets-Ankern, Ausrüstung, dann Ende.
+func _take_test_shots() -> void:
+	if Engine.has_meta(&"aethershot_back"):   # zweiter Besuch: Rückkehr aus dem Gebiet prüfen
+		await get_tree().create_timer(3.0).timeout
+		print("Aethershot: zurück in Aetherhold bei ", player.global_position, " | Prompt: ", ui.prompt.text)
+		await _snap("rueckkehr")
+		get_tree().quit()
+		return
+	await get_tree().create_timer(7.0).timeout
+	await _snap("start")
+	for id in SHARD_LEVELS:
+		for a in $Anchors.get_children():
+			if a.shard_id == id:
+				_stand_before(a, 7.0)
+		await get_tree().create_timer(1.5).timeout
+		await _snap("anker_" + id)
+	# Überblick vom Hauptplatz zum Pfeiler
+	player.global_position = Vector3(0, 0.6, 24)
+	player.get_node("Pivot").rotation.y = 0.0
+	await get_tree().create_timer(1.5).timeout
+	await _snap("platz")
+	_open_gear()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("ausruestung")
+	_gear.close()
+	await get_tree().create_timer(0.5).timeout
+	# Echte Reise: an den Urwald-Anker treten, E, Ladebildschirm -> Gebiet -> zurück
+	for a in $Anchors.get_children():
+		if a.shard_id == "hain":
+			_stand_before(a, 2.5)
+	await get_tree().create_timer(1.0).timeout
+	print("Aethershot: am Anker | Prompt: ", ui.prompt.text)
+	var helper := Node.new()
+	var gd := GDScript.new()
+	gd.source_code = """extends Node
+var shot := ""
+func _ready():
+	await get_tree().create_timer(14.0).timeout
+	print("Aethershot: im Gebiet: ", get_tree().current_scene.scene_file_path)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(shot + "_gebiet.png")
+	Engine.set_meta(&"aethershot_back", true)
+	SceneLoader.change_scene(Expedition.HUB_SCENE)
+"""
+	gd.reload()
+	helper.set_script(gd)
+	helper.set("shot", _shot)
+	get_tree().root.add_child(helper)
+	if focus:
+		focus.interact(self)   # wie Taste E
+
+
+func _snap(tag: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s_%s.png" % [_shot, tag])
