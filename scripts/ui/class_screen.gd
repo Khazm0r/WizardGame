@@ -1,9 +1,9 @@
 class_name ClassScreen
 extends CanvasLayer
-## Klassenwahl zu Beginn einer Expedition (beim Betreten des Portals).
+## Klassenwahl gleich nach dem Spielstart (in Aetherhold, mit K jederzeit neu).
 ## Schritt 1: die 5 Hauptklassen als große Bildkarten (Bilder mit Meshy erzeugt).
 ## Schritt 2: Klick auf eine Klasse zeigt ihre 3 Spezialisierungen.
-## Die Wahl gilt für die ganze Expedition – bis zum Boss.
+## Die Wahl gilt für alle Gebiete.
 
 signal chosen(spec: StringName)
 
@@ -75,7 +75,7 @@ func _header(page: Control, title: String, sub: String) -> void:
 
 func _show_classes() -> void:
 	var page := _new_page()
-	_header(page, "Wähle deine Klasse", "Deine Wahl gilt für die ganze Expedition – bis zum Boss.")
+	_header(page, "Wähle deine Klasse", "Deine Wahl gilt für alle Gebiete. In Aetherhold kannst du sie mit K ändern.")
 	var classes: Array = SpellLibrary.CLASSES
 	var gap := 26.0
 	var left := (DESIGN.x - classes.size() * CARD.x - (classes.size() - 1) * gap) * 0.5
@@ -236,13 +236,13 @@ func _spec_panel(spec: StringName, col: Color) -> Control:
 		chip.add_theme_stylebox_override("panel", GearScreen.box_style(Schools.color(school).darkened(0.6), Schools.color(school), 8, 6, 1))
 		chip.add_child(GearScreen.label("Schule: " + Schools.title(school), 13, Schools.color(school).lightened(0.4)))
 		head.add_child(chip)
+	if playable:   # Tempo der Klasse: wer schneller ist, ist öfter dran
+		head.add_child(speed_chip(SpellLibrary.spec_speed(spec)))
 	v.add_child(GearScreen.label(info["tags"], 17, Color(1, 0.96, 0.88, 0.85)))
 	if playable:
 		var ult := SpellLibrary.make_card(info["ultimate"])
 		var pool: Array = info["pool"]
 		v.add_child(GearScreen.label("%d Zauber zur Auswahl  ·  Ultimate: %s" % [pool.size(), ult.title], 14, Color(1, 1, 1, 0.5)))
-		if info.has("stack"):
-			v.add_child(GearScreen.label("Baut %s auf" % info["stack"], 14, Color(1, 1, 1, 0.5)))
 	else:
 		v.add_child(GearScreen.label("Noch in Arbeit", 14, Color(1, 1, 1, 0.4)))
 
@@ -253,6 +253,27 @@ func _spec_panel(spec: StringName, col: Color) -> Control:
 	pick_btn.pressed.connect(pick.bind(spec))
 	row.add_child(pick_btn)
 	return panel
+
+
+## Kleines Schild "» Tempo 106": Symbol + Zahl, Farbe je nach schnell/normal/langsam.
+static func speed_chip(speed: int) -> Control:
+	var col := Color(1.0, 0.86, 0.3) if speed > 100 else (Color(0.6, 0.75, 1.0) if speed < 100 else Color(0.85, 0.85, 0.8))
+	var chip := PanelContainer.new()
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override("panel", GearScreen.box_style(col.darkened(0.65), col, 8, 6, 1))
+	chip.tooltip_text = "Tempo %d: so oft bist du dran (100 = normal).\nHöheres Tempo = kürzere Wartezeit nach jedem Zauber.\nAusrüstung mit Geschwindigkeit erhöht es." % speed
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(row)
+	var icon := EffectChip.create({"icon": &"again", "text": "", "color": col}, UiFonts.BOLD, 13, 20.0)
+	icon.plain = true
+	icon.custom_minimum_size = icon.size
+	row.add_child(icon)
+	var l := GearScreen.label("Tempo %d" % speed, 13, col.lightened(0.4))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(l)
+	return chip
 
 
 func pick(spec: StringName) -> void:

@@ -26,6 +26,8 @@ const HEAD_BONES := ["Head", "neck_01"]
 @export var model_path := ""
 ## Farbvariante der Textur bei Monster-Modellen (1–3; 0 = wie im Modell)
 @export var skin := 0
+## Farbschleier über der ganzen Figur (z. B. Raureif bei den Nordleuten des Frostjarls); a = Stärke, 0 = aus
+@export var tint := Color(1, 1, 1, 0)
 
 ## Höhe der Figur in Metern bei Monster-Modellen (0 = menschengroß, Quaternius-Teile)
 var figure_height := 0.0
@@ -67,8 +69,20 @@ func build() -> void:
 		_attach(OUTFIT_DIR + "%s_%s.gltf" % [body, outfit])
 	if hair != "None":
 		_attach(HAIR_DIR + hair + ".gltf")
+	_apply_tint()
 
 	play(start_animation)
+
+
+## Farbschleier (tint) als Overlay über alle Meshes: am Rand stärker, leicht leuchtend.
+func _apply_tint() -> void:
+	if tint.a <= 0.0:
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/character_tint.gdshader")
+	mat.set_shader_parameter("tint", tint)
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = mat
 
 
 ## Rig der Animationsbibliothek (Skelett + AnimationPlayer) als Kind "Rig" anlegen.

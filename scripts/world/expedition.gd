@@ -6,7 +6,7 @@ class_name Expedition
 ## Alles statisch, damit es einen Szenenwechsel überlebt.
 
 const BATTLE_SCENE := "res://scenes/main.tscn"
-const HUB_SCENE := "res://hub/scenes/hub.tscn"
+const HUB_SCENE := "res://aetherhold/scenes/aetherhold.tscn"
 const BOSS := 3   ## Index des Bosses in ENEMIES (jedes Gebiet: 3 Wächter + Boss)
 
 ## Gebiet 0 – Wald der Lebenshexe.
@@ -58,10 +58,66 @@ const ENEMIES_URWALD := [
 		"look": {"body": "Male", "outfit": "Peasant", "hair": "None", "model": MONSTER_DIR + "Imp.glb", "skin": 3}, "size": 1.5},
 ]
 
-## Die Gebiete. "world" = Szene zum Herumlaufen, "enemies" = Gegnerliste.
+## Gebiet 2 – Hrimfjord: verschneites Wikingerdorf am Fjord, Nordleute des Frostjarls.
+## Wo sie stehen, bestimmt die Welt (VikingArena.foe_spot): Tor, Dorfplatz, Strand, Jarlshalle.
+## "male" = Anrede in den Meldungen (sonst gilt die der Grunddaten).
+## Raureif-Schleier über den Nordleuten (ModularCharacter.tint)
+const FROST := Color(0.6, 0.82, 1.0, 0.38)
+const ENEMIES_FJORD := [
+	# Späher am Tor: schnell, aber leicht – Aufwärmkampf
+	{"name": "Fjordspäher", "id": &"fjordspaeher", "hp": 62, "dmg": 0.7, "base": &"nordmann",
+		"moves": [&"wurfaxt", &"schwerthieb", &"schildwall", &"schildbrecher"],
+		"portrait": &"fjordspaeher",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "Hair_Buzzed", "tint": FROST}, "size": 1.0},
+	# Schildmaid auf dem Dorfplatz: Schildwall und Berserkerwut
+	{"name": "Schildmaid Sigrun", "id": &"schildmaid", "hp": 80, "dmg": 0.75, "base": &"nordmann", "male": false,
+		"moves": [&"wurfaxt", &"schwerthieb", &"schildbrecher", &"schildwall", &"berserkerwut", &"taeuschung"],
+		"portrait": &"schildmaid",
+		"look": {"body": "Female", "outfit": "Ranger", "hair": "Hair_Long", "tint": FROST}, "size": 1.05},
+	# Runenskalde am Strand: ritzt Eisrunen, trinkt Met
+	{"name": "Runenskalde Ulfr", "id": &"runenskalde", "hp": 96, "dmg": 0.85, "base": &"nordmann",
+		"moves": [&"schwerthieb", &"schildbrecher", &"eisrune", &"methorn", &"frostbiss", &"schildwall"],
+		"portrait": &"runenskalde",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "Hair_Beard", "tint": FROST}, "size": 1.1},
+	# Boss: alle Züge, in Phase 2 dazu der Ruf nach Walhall
+	{"name": "Frostjarl Hrimgar", "id": &"frostjarl", "hp": 140, "dmg": 0.9, "base": &"nordmann", "moves": [], "boss": true,
+		"portrait": &"frostjarl",
+		"look": {"body": "Male", "outfit": "Ranger", "hair": "Hair_Beard", "tint": Color(0.5, 0.78, 1.0, 0.6)}, "size": 1.35},
+]
+
+## Gebiet 3 – Shenlan: Bergtempel im Abendlicht, Mönche des Donnerabts.
+## Wo sie stehen, bestimmt die Welt (ShenlanArena.foe_spot): Bambushain, Vorhof, Pagode, Haupthalle.
+## Gewitterschimmer über den Tempelkriegern (Schule Sturm)
+const DONNER := Color(1.0, 0.84, 0.5, 0.32)
+const ENEMIES_SHENLAN := [
+	# Wächter im Bambushain: Stabstöße und Eiserne Haut – Aufwärmkampf
+	{"name": "Bambuswächter", "id": &"bambuswaechter", "hp": 64, "dmg": 0.7, "base": &"moench",
+		"moves": [&"stabstoss", &"bambusstab", &"eiserne_haut", &"bergsturz"],
+		"portrait": &"bambuswaechter",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "Hair_Buzzed", "tint": DONNER}, "size": 1.0},
+	# Laternenmönch im Vorhof: hundert Schläge, Lotusmeditation, Schattenschritt
+	{"name": "Laternenmönch Kian", "id": &"laternenmoench", "hp": 82, "dmg": 0.75, "base": &"moench",
+		"moves": [&"stabstoss", &"kranichtritt", &"eiserne_haut", &"hundert_schlaege", &"lotus", &"schattenschritt", &"bergsturz"],
+		"portrait": &"laternenmoench",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "None", "tint": DONNER}, "size": 1.05},
+	# Klingentänzerin vor der Pagode: sammelt Chi für die Donnerfaust, Donnerkuss raubt Leben
+	{"name": "Klingentänzerin Mei", "id": &"klingentaenzerin", "hp": 98, "dmg": 0.85, "base": &"moench", "male": false,
+		"moves": [&"kranichtritt", &"bergsturz", &"chi_sammeln", &"donnerkuss", &"schattenschritt", &"hundert_schlaege", &"stabstoss"],
+		"portrait": &"klingentaenzerin",
+		"look": {"body": "Female", "outfit": "Ranger", "hair": "Hair_Buns", "tint": DONNER}, "size": 1.05},
+	# Boss: alle Züge, in Phase 2 dazu der Ruf der Unsterblichen
+	{"name": "Donnerabt Lei Shen", "id": &"donnerabt", "hp": 142, "dmg": 0.9, "base": &"moench", "moves": [], "boss": true,
+		"portrait": &"donnerabt",
+		"look": {"body": "Male", "outfit": "Ranger", "hair": "Hair_Beard", "tint": Color(1.0, 0.8, 0.4, 0.42)}, "size": 1.35},
+]
+
+## Die Gebiete. "world" = Szene zum Herumlaufen, "enemies" = Gegnerliste,
+## "arena" = eigene Kampfkulisse (sonst die Waldlichtung bzw. der Urwald).
 const LEVELS := [
 	{"name": "Wald der Lebenshexe", "world": "res://scenes/expedition.tscn", "enemies": ENEMIES_WALD},
 	{"name": "Urwald der vier Lichtungen", "world": "res://scenes/expedition_jungle.tscn", "enemies": ENEMIES_URWALD},
+	{"name": "Hrimfjord", "world": "res://scenes/expedition_viking.tscn", "enemies": ENEMIES_FJORD, "arena": "viking"},
+	{"name": "Shenlan", "world": "res://scenes/expedition_ostasien.tscn", "enemies": ENEMIES_SHENLAN, "arena": "ostasien"},
 ]
 
 static var level := 0                     ## aktuelles Gebiet (Index in LEVELS)
@@ -72,7 +128,7 @@ static var WORLD_SCENE: String = LEVELS[0]["world"]
 static var active := false
 static var defeated: Array[bool] = [false, false, false, false]
 static var current := -1                  ## gegen wen gerade gekämpft wird
-static var spec: StringName = &""         ## gewählte Spezialisierung (ab dem 2. Kampf fest)
+static var spec: StringName = &""         ## gewählte Spezialisierung (gleich nach dem Spielstart in Aetherhold)
 static var loadout: Array = []            ## gewählte Zauber
 static var return_pos := Vector3.INF      ## hier steht man nach dem Kampf wieder
 static var return_yaw := 0.0
@@ -85,8 +141,7 @@ static func start(lvl := -1) -> void:
 	active = true
 	defeated = [false, false, false, false]
 	current = -1
-	spec = &""
-	loadout = []
+	# Klasse und Zauber bleiben: gewählt wird gleich nach dem Spielstart in Aetherhold
 	return_pos = Vector3.INF
 
 
@@ -133,7 +188,7 @@ static func enemy_def(i: int) -> Dictionary:
 	var def: Dictionary = base.duplicate()
 	def["name"] = info["name"]
 	def["hp"] = info["hp"]
-	for key: String in ["portrait", "school"]:
+	for key: String in ["portrait", "school", "male"]:
 		if info.has(key):
 			def[key] = info[key]
 	var wanted: Array = info["moves"]
@@ -141,6 +196,10 @@ static func enemy_def(i: int) -> Dictionary:
 	for m: Dictionary in base["moves"]:
 		if wanted.is_empty() or m["id"] in wanted:
 			moves.append(_scaled(m, info["dmg"]))
+	# Finten nur, wenn beide Züge, die dahinterstecken können, auch dabei sind
+	var ids: Array = moves.map(func(m: Dictionary) -> StringName: return m["id"])
+	moves = moves.filter(func(m: Dictionary) -> bool:
+		return not m.has("options") or (m["options"] as Array).all(func(o: StringName) -> bool: return o in ids))
 	def["moves"] = moves
 	return def
 

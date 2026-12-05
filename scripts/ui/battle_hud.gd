@@ -1129,7 +1129,7 @@ func _sync_timeline(_vp: Vector2) -> void:
 			text += "\n%s rutscht nach hinten!" % battle.enemy.display_name.get_slice(" ", 0)
 		var tl: Label = _tl["tip_label"]
 		tl.text = text
-		tl.add_theme_color_override("font_color", TL_FAST if tname == "Schnell" else (TL_SLOW if tname == "Langsam" else Color(1.0, 0.95, 0.85)))
+		tl.add_theme_color_override("font_color", TL_FAST if tname == "Schnell" else (TL_SLOW if tname in ["Langsam", "Schwer"] else Color(1.0, 0.95, 0.85)))
 		tip.reset_size()
 
 

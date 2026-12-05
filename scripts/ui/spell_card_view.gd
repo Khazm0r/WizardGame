@@ -346,24 +346,31 @@ func _build(c: SpellCard) -> void:
 
 	# Nebenwirkungen als Symbol-Chips (Mana, Stapel, Haltung, Brand …).
 	# Ohne Chips steht hier Art · Schule.
-	var chips := CardEffects.effects(c)
+	var chips := CardEffects.side_effects(c)
 	if chips.is_empty():
 		_text(_body, Rect2(13, 154, W - 26, 16),
 			"%s  ·  %s" % [c.kind_label if c.kind_label != "" else (ActionTypes.title(type) if enemy_card else KIND_NAMES[c.kind]), Schools.title(c.school)], 12, tcol.lerp(col, 0.3).lightened(0.4))
 	else:
 		_chip_row(chips, Rect2(10, 152, W - 20, EffectChip.H))
 
-	# Hauptwirkung: groß als Symbol + Zahl (Schaden, Heilung, Schild), sonst als Text
+	# Hauptwirkung: die EINE Sache der Karte groß als Symbol + Zahl. Der Erklärtext steht
+	# nur noch im Tooltip; bei Symbolen ohne Zahl (Parade, Brand …) ein Wort darunter.
 	_panel(_body, Rect2(13, 177, W - 26, 68), _box(Color(0, 0, 0, 0.32), rim.darkened(0.5), 1, 5))
 	var main := CardEffects.headline(c)
 	if main.is_empty():
 		_text(_body, Rect2(15, 178, W - 30, 26), c.effect_text(), 16, Color(1.0, 0.93, 0.66), 3, true)
+		_text(_body, Rect2(16, 204, W - 32, 40), c.description(), 12, Color(1, 1, 1, 0.85))
 	else:
-		var big := EffectChip.create(main, UiFonts.title(), 22, 28.0)
+		var caption: bool = main["icon"] not in [&"dmg", &"heal", &"shield"]
+		var big := EffectChip.create(main, UiFonts.title(), 30, 42.0)
 		big.plain = true
-		big.position = Vector2((W - big.size.x) * 0.5, 178)
+		big.position = Vector2((W - big.size.x) * 0.5, 180.0 if caption else 190.0)
 		_body.add_child(big)
-	_text(_body, Rect2(16, 204, W - 32, 40), c.description(), 12, Color(1, 1, 1, 0.85))
+		if caption:
+			var word := c.effect_text()
+			if word.begins_with("Nächster Angriff"):
+				word = "Nächster Angriff"
+			_text(_body, Rect2(16, 222, W - 32, 20), word, 13, Color(1.0, 0.93, 0.66), 3, true)
 
 	# Mana-Kosten (Edelstein oben links)
 	if ult:   # Ultimate: Energie-Stern statt Mana-Edelstein

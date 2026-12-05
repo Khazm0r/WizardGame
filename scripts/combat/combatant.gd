@@ -22,7 +22,8 @@ var ally_bonus := 0          ## Commander: Zusatzschaden aller Verbündeten
 var foresight := 0           ## Oracle: Runden, in denen Finten durchschaut sind
 var dmg_bonus := 0.0         ## Ausrüstung: +Anteil Schaden deiner Angriffszauber (0.1 = +10 %)
 var armor := 0.0             ## Ausrüstung: Anteil weniger Schaden, den du nimmst (0.1 = 10 %)
-var speed := 0.0             ## Ausrüstung: Anteil kürzere Wartezeit auf der Zeitleiste (0.1 = 10 % schneller dran)
+var base_speed := 100        ## Tempo der Klasse (100 = normal, Duelist 118 …): höher = öfter dran
+var speed := 0.0             ## Ausrüstung: +Anteil Tempo (0.1 = 10 % mehr Tempo)
 
 # Gegner
 var posture := 0.0           ## Haltung 0..100

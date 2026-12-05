@@ -39,6 +39,8 @@ func _enter_tree() -> void:
 			if arg.begins_with("--level="):
 				Expedition.set_level(int(arg.trim_prefix("--level=")))
 	JungleArena.install_battle_backdrop(self)
+	VikingArena.install_battle_backdrop(self)   # Hrimfjord: Platz vor der Jarlshalle
+	ShenlanArena.install_battle_backdrop(self)  # Shenlan: Platz vor der Haupthalle
 
 
 func _ready() -> void:
@@ -109,7 +111,7 @@ func _show_loadout(picked: StringName) -> void:
 	var info: Dictionary = SpellLibrary.SPECS[spec]
 	var loadout := LoadoutScreen.new()
 	add_child(loadout)
-	loadout.setup(info["name"], info["pool"], info["default"])
+	loadout.setup(info["name"], info["pool"], info["default"], "Kampf beginnen", info.get("later", []))
 	loadout.confirmed.connect(_start_battle)
 	if autoplay:
 		await _wait(1.3)
@@ -153,7 +155,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				Expedition.current = -1
 				_leave_to_world()
 			else:
-				SceneLoader.change_scene("res://hub/scenes/hub.tscn")
+				SceneLoader.change_scene("res://aetherhold/scenes/aetherhold.tscn")
 
 
 func _wait(seconds: float) -> void:
@@ -266,7 +268,7 @@ func _finish_expedition(won: bool) -> void:
 	await _wait(0.8 if not drops.is_empty() else 2.5)
 	if boss:
 		Expedition.reset()
-		SceneLoader.change_scene("res://hub/scenes/hub.tscn")
+		SceneLoader.change_scene("res://aetherhold/scenes/aetherhold.tscn")
 	else:
 		_leave_to_world()
 
@@ -308,9 +310,11 @@ func _dress_opponent() -> void:
 	var look: Dictionary = info["look"]
 	var model: String = look.get("model", "")
 	if look["body"] != enemy_node.body or look["outfit"] != enemy_node.outfit or look["hair"] != enemy_node.hair \
-			or model != enemy_node.model_path or int(look.get("skin", 0)) != enemy_node.skin:
+			or model != enemy_node.model_path or int(look.get("skin", 0)) != enemy_node.skin \
+			or look.get("tint", Color(1, 1, 1, 0)) != enemy_node.tint:
 		enemy_node.model_path = model
 		enemy_node.skin = look.get("skin", 0)
+		enemy_node.tint = look.get("tint", Color(1, 1, 1, 0))
 		enemy_node.body = look["body"]
 		enemy_node.outfit = look["outfit"]
 		enemy_node.hair = look["hair"]
@@ -483,7 +487,7 @@ func _show_enemy(res: Dictionary) -> void:
 		await _shoot(enemy_node, player_node, color)
 		if res["perfect"]:
 			SpellVfx.ring(self, player_node.global_position, Color(1.0, 0.85, 0.3), 2)
-			SpellVfx.floating_text(self, _above(player_node), "Perfekte Parade!  +1 Mana", Color(1.0, 0.85, 0.3), 100)
+			SpellVfx.floating_text(self, _above(player_node), "Perfekte Parade!", Color(1.0, 0.85, 0.3), 100)
 		else:
 			var text := "−%d" % res["dmg"]
 			if res["defense"] == K.PARRY:

@@ -378,6 +378,9 @@ func _fill_stats() -> void:
 		c.queue_free()
 	if Expedition.spec != &"" and SpellLibrary.SPECS.has(Expedition.spec):
 		_stat_row("Klasse", str(SpellLibrary.SPECS[Expedition.spec]["name"]), Color(1.0, 0.94, 0.8))
+		_stat_row("Tempo", "%d" % Gear.tempo(Expedition.spec), Gear.STAT_COLORS["geschwindigkeit"],
+			"Klasse %d + Geschwindigkeit" % SpellLibrary.spec_speed(Expedition.spec),
+			"Tempo im Kampf: höher = öfter dran (100 = normal).\nGrundwert der Klasse, Geschwindigkeit der Ausrüstung erhöht ihn.")
 	var hp := Gear.total("leben")
 	_stat_row("Leben", "%d" % (BASE_HP + hp), Gear.STAT_COLORS["leben"],
 		"+%d durch Ausrüstung" % hp if hp > 0 else "Grundleben", Gear.pct_tooltip("leben", hp))

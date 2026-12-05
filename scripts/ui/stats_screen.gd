@@ -8,9 +8,9 @@ signal closed
 const GOLD := GearScreen.GOLD
 const DESIGN := Vector2(1600, 900)
 ## Wo im Hub das Shard-Tor zum Gebiet steht (Index wie Expedition.LEVELS, vom Startpunkt aus gesehen)
-const GATE_SIDES := ["linkes Shard-Tor", "rechtes Shard-Tor"]
+const GATE_SIDES := ["violetter Shard-Anker (Totenmark)", "grüner Shard-Anker (Hain)", "blauer Shard-Anker (Frost)"]
 ## Farbe je Gebiet (wie die Tore im Hub)
-const LEVEL_COLORS := [Color(0.55, 0.7, 1.0), Color(0.25, 1.0, 0.62)]
+const LEVEL_COLORS := [Color(0.72, 0.5, 1.0), Color(0.25, 1.0, 0.62), Color(0.56, 0.89, 1.0)]
 
 var _canvas: Control
 var _root: Control
@@ -123,7 +123,7 @@ func _build_hero(rect: Rect2) -> void:
 		art.add_child(none)
 	if cls.is_empty():
 		_center(v, GearScreen.label("Keine Klasse gewählt", 26, Color(1, 1, 1, 0.7), true))
-		var t := GearScreen.label("Die Klasse wählst du, sobald du durch ein Shard-Tor gehst.", 15, Color(1, 1, 1, 0.5))
+		var t := GearScreen.label("Die Klasse wählst du in Aetherhold mit K.", 15, Color(1, 1, 1, 0.5))
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_center(v, t)
 		return
@@ -133,6 +133,9 @@ func _build_hero(rect: Rect2) -> void:
 	var school: StringName = info.get("school", &"")
 	if school != &"":
 		_center(v, GearScreen.label("Schule: " + Schools.title(school), 15, Schools.color(school).lightened(0.3)))
+	var chip := ClassScreen.speed_chip(Gear.tempo(spec))
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(chip)
 	_center(v, GearScreen.label("%d Zauber dabei · Ultimate: %s" % [Expedition.loadout.size(),
 		SpellLibrary.make_card(info["ultimate"]).title], 14, Color(1, 1, 1, 0.5)))
 
@@ -150,8 +153,8 @@ func _build_stats(rect: Rect2) -> void:
 		var cap: float = Gear.CURVE[stat][0]
 		var p := Gear.pct(stat, flat)
 		var sub := "%d Punkte  ·  höchstens %d %%" % [flat, roundi(cap * 100.0)]
-		if stat == "geschwindigkeit":
-			sub += "  ·  Wartezeit je Zug: 100 → %d" % roundi(100.0 * (1.0 - p))
+		if stat == "geschwindigkeit" and Expedition.spec != &"":
+			sub += "  ·  Tempo %d → %d" % [SpellLibrary.spec_speed(Expedition.spec), Gear.tempo(Expedition.spec)]
 		_stat(v, stat, Gear.pct_label(stat, flat), Gear.STAT_NAMES[stat], sub, p / cap)
 
 
@@ -274,7 +277,7 @@ func _build_expedition(rect: Rect2) -> void:
 ## Im Hub (keine Expedition unterwegs): alle Gebiete mit ihrem Tor, den Wächtern und dem Boss.
 func _build_levels(rect: Rect2) -> void:
 	var v := _panel(rect, Color(0.55, 0.8, 1.0).darkened(0.35), "Gebiete")
-	var intro := GearScreen.label("Gerade keine Expedition. Jedes Shard-Tor an der Plaza führt in ein anderes Gebiet:", 15, Color(1, 1, 1, 0.6))
+	var intro := GearScreen.label("Gerade keine Expedition. Jeder offene Shard-Anker in Aetherhold führt in ein anderes Gebiet:", 15, Color(1, 1, 1, 0.6))
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.custom_minimum_size.x = rect.size.x - 40
 	v.add_child(intro)

@@ -12,8 +12,9 @@ extends RefCounted
 const I := EnemyLibrary.Intent
 const K := SpellCard.Kind
 
-const MAX_MANA := 5            ## Mana nach Honkai-Vorbild: Basis lädt, Skills verbrauchen
-const START_MANA := 3
+const MAX_MANA := 5
+const START_MANA := 2
+const MANA_PER_TURN := 1        ## jeder deiner Züge lädt automatisch so viel Mana nach
 const ENERGY_MAX := 100         ## Energie für die Ultimate
 const ENERGY_PER_CARD := 20     ## jede gespielte Karte lädt Energie (Ultimate nach 5 Zügen)
 const POSTURE_MAX := 100.0
@@ -22,8 +23,8 @@ const POTION_HEAL := 35
 const POTION_TIME_STEP := 25   ## jeder weitere Trank im Kampf kostet so viel mehr Zeit (50, 75, 100 …)
 const MAX_POTIONS := 3          ## so viele Tränke passen später in einen Kampf (vorerst hat man 1)
 const BURN_TURNS := 3
-const BURN_DMG := 3
-const BURN_POSTURE := 1.5       ## brennende Gegner verlieren schneller Haltung
+const BURN_DMG := 5
+const BURN_POSTURE := 1.0       ## (früher brachen brennende Gegner schneller; Brand macht jetzt nur Schaden)
 const GUARD_BLOCK := 0.5
 const GUARD_POSTURE := 2.0      ## Treffer auf Deckung füllen die Haltung doppelt
 const COUNTER_BONUS := 1.5
@@ -36,7 +37,7 @@ const POISON_DMG := 3
 const POISON_TURNS := 2
 const MAX_MOMENTUM := 5
 const FROST_MAX := 3            ## so viele Stapel frieren den Gegner ein
-const FROST_SLOW := 0.1         ## je Frost-Stapel macht der Gegner 10 % weniger Schaden
+const FROST_SLOW := 0.0         ## Frost zählt nur bis zum Einfrieren (früher: je Stapel −10 % Schaden)
 const CURSE_DMG := 2            ## Schaden je Fluch-Stapel am Zugende
 const CURSE_MAX := 4
 const WEAK_MULT := 0.7
@@ -44,10 +45,12 @@ const MARK_POSTURE := 1.5
 const MAX_ALLIES := 1   ## immer nur ein Gehilfe je Seite; ein neuer ersetzt den alten
 var _ally_uid := 0
 # Zeitleiste (Kampfsystem "Alternative 4"): wer die kleinste Zeit hat, ist dran.
-const TEMPO_FAST := 50          ## Schnelle Zauber: du bist bald wieder dran
+## Wartezeit je Zauber bei Tempo 100; das Tempo (Klasse + Ausrüstung) teilt sie (Tempo 120 -> 100 wird 83).
+const TEMPO_FAST := 55          ## Schnelle Zauber, Unterbrechen, Trank: du bist bald wieder dran
 const TEMPO_NORMAL := 100
-const TEMPO_SLOW := 150         ## Starke Zauber schieben dich nach hinten
-const ENEMY_TEMPO := 95        ## der Gegner braucht immer gleich lang
+const TEMPO_HEAVY := 125        ## starke Angriffe (2 Mana)
+const TEMPO_SLOW := 150         ## Ultimate und Todesstoß
+const ENEMY_TEMPO := 95        ## Wartezeit des Gegners (bei Gegner-Tempo 100, "speed" im Gegner)
 const TIME_PUSH := 100          ## Zeitstoß / Einfrieren: der Gegner rutscht einen Zug nach hinten
 const ALLY_TEMPO := 95          ## Verbündete ohne eigenes Tempo (SpellLibrary.ALLIES "tempo")
 
@@ -241,6 +244,7 @@ func player_act(card: SpellCard) -> Dictionary:
 		res["heal"] = heal
 		time_player += potion_tempo()
 		potions_used += 1
+		_turn_mana(res)
 		return res
 	player.mana = clampi(player.mana - card.cost + card.mana_gain, 0, MAX_MANA)
 	if card == ultimate:
@@ -371,42 +375,71 @@ func player_act(card: SpellCard) -> Dictionary:
 				res["time_stop"] = true
 			_apply_effects(card, res)
 	time_player += player_tempo(card)   # Schnelligkeit regelt, wann du wieder dran bist
+	_turn_mana(res)
 	res["killed"] = enemy.is_dead()
 	return res
 
 
+## Jeder deiner Züge lädt automatisch Mana nach (MANA_PER_TURN).
+func _turn_mana(res: Dictionary) -> void:
+	var before := player.mana
+	player.mana = mini(player.mana + MANA_PER_TURN, MAX_MANA)
+	res["mana_gained"] = player.mana - before
+
+
 # ---------------------------------------------------------------- Zeitleiste
 
-## Wie lange dich dieser Zauber kostet, bis du wieder dran bist (null = Trank).
-## Schnell: Trank, Schnellzauber und Unterbrechen · Langsam: 3+ Mana und Todesstoß · sonst normal.
+## Wie lange dich dieser Zauber kostet, bis du wieder dran bist (null = Trank), bei Tempo 100.
+## Schnell: Trank, Schnellzauber und Unterbrechen · Schwer: Angriffe ab 2 Mana ·
+## Langsam: Ultimate und Todesstoß · sonst normal.
 static func tempo(card: SpellCard) -> int:
 	if card == null:
 		return TEMPO_FAST
 	if card.extra_action or card.kind == K.INTERRUPT:
 		return TEMPO_FAST
-	if card.cost >= 3 or card.kind == K.FINISHER:
+	if card.kind == K.FINISHER or card.get_meta(&"ultimate", false):
 		return TEMPO_SLOW
+	if (card.cost >= 2 and card.kind == K.DAMAGE) or card.stop_time:
+		return TEMPO_HEAVY
 	return TEMPO_NORMAL
 
 
-## Deine Wartezeit mit Ausrüstung: Geschwindigkeit kürzt jeden Zug (10 % -> 100 wird 90).
+## Deine Wartezeit: Grundzeit des Zaubers geteilt durch dein Tempo (Klasse + Ausrüstung).
 func player_tempo(card: SpellCard) -> int:
 	return _speed_up(tempo(card))
 
 
-## Zeit für den nächsten Trank: schnell, aber jeder weitere dauert länger (50, 75, 100 …).
+## Zeit für den nächsten Trank: schnell, aber jeder weitere dauert länger (55, 80, 105 …).
 func potion_tempo() -> int:
 	return _speed_up(TEMPO_FAST + POTION_TIME_STEP * potions_used)
 
 
+## Dein Tempo: Grundwert der Klasse, durch Ausrüstung erhöht (Tempo 100 = normal).
+func player_speed() -> int:
+	return roundi(player.base_speed * (1.0 + player.speed))
+
+
+## Tempo des Gegners (Gegner-Eintrag "speed", sonst 100).
+func enemy_speed() -> int:
+	return int(enemy_def.get("speed", 100))
+
+
+func enemy_wait() -> int:
+	return maxi(1, roundi(ENEMY_TEMPO * 100.0 / enemy_speed()))
+
+
 func _speed_up(t: int) -> int:
-	return maxi(1, roundi(t * (1.0 - player.speed)))
+	return maxi(1, roundi(t * 100.0 / maxf(player_speed(), 1.0)))
 
 
 static func tempo_name(card: SpellCard) -> String:
-	match tempo(card):
-		TEMPO_FAST: return "Schnell"
-		TEMPO_SLOW: return "Langsam"
+	var t := tempo(card)
+	if t < TEMPO_NORMAL:
+		return "Schnell"
+	if t >= TEMPO_SLOW:
+		return "Langsam"
+	if t > TEMPO_NORMAL:
+		return "Schwer"
 	return "Normal"
 
 
@@ -496,7 +529,7 @@ func turn_order(n: int, card: SpellCard = null, with_card := false, from_time :=
 			e["pushed"] = pushed
 			e["staggered"] = enemy.staggered and not list.any(func(x: Dictionary) -> bool: return x["kind"] == &"enemy")
 			pushed = false
-			te += ENEMY_TEMPO
+			te += enemy_wait()
 		else:
 			var s: Dictionary = sims[pick]
 			var a: Dictionary = s["a"]
@@ -691,7 +724,7 @@ func enemy_act() -> Dictionary:
 		"perfect": false, "setup": false, "poisoned": false, "broke": false, "killed": false,
 		"reflected": 0, "absorbed": 0, "enemy_killed": false, "leech": 0}
 	_last_taken = 0
-	time_enemy += ENEMY_TEMPO
+	time_enemy += enemy_wait()
 	enemy_delayed = false
 	if enemy.staggered:
 		res["skipped"] = "stagger"
@@ -725,7 +758,6 @@ func enemy_act() -> Dictionary:
 				res["broke"] = _add_posture(8.0)
 			elif kind == I.QUICK:   # perfekte Parade
 				total = 0.0
-				player.mana = mini(player.mana + 1, MAX_MANA)
 				player.counter_ready = true
 				res["perfect"] = true
 				res["broke"] = _add_posture(20.0)
@@ -849,11 +881,17 @@ func move_card(move: Dictionary) -> SpellCard:
 		_:
 			if move.has("heal"):
 				c.kind = K.HEAL
+				c.power = int(move["heal"])
 				c.effect = "+%d Leben" % move["heal"]
 			elif move.get("hits", 1) > 1:
 				c.effect = "%d × %d Schaden" % [move["hits"], move_damage(move)]
 			else:
 				c.effect = "%d Schaden" % move_damage(move)
+			if not move.has("heal"):   # für das Schadenssymbol auf der Karte
+				c.power = move_damage(move)
+				c.hits = int(move.get("hits", 1))
+	if move["intent"] == I.GUARD:
+		c.block = GUARD_BLOCK
 	return c
 
 
