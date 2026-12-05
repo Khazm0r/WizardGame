@@ -22,3 +22,7 @@ Game/**
 
 # Ungenutzt und sehr groß (75 MB + Texturen): bleibt lokal
 assets/props/emberfang_staff*
+
+# Monster für den Urwald (Imp, Puglin)
+!Game/Bestiary - Dungeon Monsters Kit*/Bestiary - Dungeon Monsters Kit*/Exports/GLB (Godot-Unreal)/**
+!Game/Bestiary - Dungeon Monsters Kit*/Bestiary - Dungeon Monsters Kit*/Textures/T_*
