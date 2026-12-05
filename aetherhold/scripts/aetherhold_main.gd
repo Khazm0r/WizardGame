@@ -27,6 +27,14 @@ func _ready() -> void:
 				unlocked.append(a.shard_id)
 	$UI/Help.text = "AETHERHOLD\nWASD laufen   Shift rennen   Leertaste springen   Maus umsehen   Mausrad Zoom\n" \
 		+ "E benutzen (Shard-Anker, Hallen …)   I Ausrüstung   B Rucksack   Tab Übersicht   Esc Menü   H Hilfe aus/an"
+	# Titel oben statt in der Bildmitte, damit er nicht über den Ankerschildern liegt
+	for l in [$UI/Title, $UI/Subtitle]:
+		l.anchor_top = 0.0
+		l.anchor_bottom = 0.0
+	$UI/Title.offset_top = 120.0
+	$UI/Title.offset_bottom = 210.0
+	$UI/Subtitle.offset_top = 205.0
+	$UI/Subtitle.offset_bottom = 300.0
 	_place_player_on_return()
 	player.get_node("Pivot/SpringArm3D/Camera3D").make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -93,10 +101,13 @@ func travel(anchor: Node3D) -> void:
 	ui.set_prompt("")
 	Engine.set_meta(RETURN_META, anchor.shard_id)
 	Expedition.start(lvl)   # neue Runde im Gebiet hinter diesem Anker: 3 Wächter + Boss
-	# Die Figur steigt im Licht des Ankers auf, dann Ladebildschirm -> Gebiet
-	var tw := create_tween()
-	tw.tween_property(player, "global_position", player.global_position + Vector3(0, 6, 0), 1.2) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	# Die Figur bleibt am Boden: der Anker leuchtet auf, das Bild blendet in sein Licht, dann Ladebildschirm
+	ui.title.modulate.a = 0.0
+	ui.subtitle.modulate.a = 0.0
+	ui.fade.color = Color(anchor.shard_color.lerp(Color.WHITE, 0.6), 0.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(anchor.light, "light_energy", 14.0, 0.6)
+	tw.tween_property(ui.fade, "color:a", 1.0, 0.9).set_delay(0.2)
 	await tw.finished
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	SceneLoader.change_scene(Expedition.WORLD_SCENE)
@@ -177,6 +188,9 @@ func _ready():
 	get_tree().root.add_child(helper)
 	if focus:
 		focus.interact(self)   # wie Taste E
+		await get_tree().create_timer(0.5).timeout
+		print("Aethershot: Figur bei Reise: ", player.global_position)
+		await _snap("reise")
 
 
 func _snap(tag: String) -> void:
