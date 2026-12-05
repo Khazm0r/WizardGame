@@ -66,6 +66,7 @@ var _sd := PackedFloat32Array()     ## Abstand zum Bach
 var _cam := Vector2.ZERO
 var _scenes := {}
 var _petals: GPUParticles3D
+var _old_ssaa := Viewport.SCREEN_SPACE_AA_DISABLED
 
 
 func _ready() -> void:
@@ -80,6 +81,10 @@ func _ready() -> void:
 	patch.seed = world_seed + 11
 	patch.frequency = 0.08
 	_cam = Vector2(view_from.x, view_from.z)
+	# Kantenglättung zusätzlich zum MSAA: SMAA glättet auch Laub, Gitter und feine Glanzlichter
+	var vp := get_viewport()
+	_old_ssaa = vp.screen_space_aa
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 
 	if not backdrop:   # eigene Welt: Himmel, Nebel und Licht wie in der Kampfkulisse
 		var we := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
@@ -103,6 +108,10 @@ func _ready() -> void:
 	_build_forest()
 	_build_grass()
 	_build_petals()
+
+
+func _exit_tree() -> void:
+	get_viewport().screen_space_aa = _old_ssaa   # andere Gebiete und der Hub wie vorher
 
 
 func _process(_delta: float) -> void:
@@ -155,6 +164,10 @@ func test_views() -> Dictionary:
 		"_court": [Vector3(-6.0, 5.0, 9.0), Vector3(0.0, 5.0, -24.0)],
 		"_pagoda": [Vector3(-2.0, 3.0, 6.0), Vector3(-18.0, 9.0, -9.0)],
 		"_pavilion": [Vector3(4.0, 3.0, -4.0), Vector3(17.5, 2.5, 1.5)],
+		"_nah_laterne": [Vector3(4.2, 2.0, 41.0), Vector3(2.6, 1.4, 38.2)],
+		"_nah_bambus": [Vector3(-1.2, 1.7, 43.5), Vector3(-4.5, 2.2, 41.5)],
+		"_nah_halle": [Vector3(3.0, 2.4, -4.0), Vector3(0.0, 2.0, -15.5)],
+		"_nah_tor": [Vector3(3.5, 1.8, 22.0), Vector3(0.0, 2.6, 18.5)],
 		"_over": [Vector3(-30.0, 45.0, 62.0), Vector3(0.0, 0.0, 0.0)],
 		"_top": [Vector3(0.0, 120.0, 0.5), Vector3(0.0, 0.0, 0.0)],
 	}
@@ -221,6 +234,16 @@ static func tune_environment(env: Environment) -> void:
 	env.fog_density = 0.0042
 	env.fog_sky_affect = 0.35
 	env.fog_aerial_perspective = 0.4
+	# indirektes Licht (rote Säulen färben den Boden leicht) und Lichtschleier um Laternen und Sonne
+	env.ssil_enabled = true
+	env.ssil_intensity = 0.8
+	env.ssil_radius = 4.0
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.008
+	env.volumetric_fog_albedo = Color(0.92, 0.84, 0.88)
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_length = 70.0
+	env.volumetric_fog_ambient_inject = 0.25
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.05
 	env.adjustment_contrast = 1.05
@@ -522,11 +545,62 @@ func _place(model: String, p: Vector2, yaw_deg: float, s := 1.0, sink := 0.0, y 
 		for b in n.find_children("*", "StaticBody3D", true, false):
 			b.get_parent().remove_child(b)
 			b.free()
+	_polish(n)
 	n.position = Vector3(p.x, (height_at(p.x, p.y) - sink) if is_nan(y) else y, p.y)
 	n.rotation.y = deg_to_rad(yaw_deg)
 	n.scale = Vector3.ONE * s
 	add_child(n)
 	return n
+
+
+## Materialien des Kits aufwerten (einmal je Material, dann wiederverwendet):
+## anisotrope Filterung überall, Klarlack auf rotem und schwarzem Lack, glasierte Ziegel,
+## warm statt weiß leuchtendes Papier.
+static var _mat_cache := {}
+
+func _polish(root: Node) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if src == null:
+				continue
+			if not _mat_cache.has(src):
+				_mat_cache[src] = _polished(src)
+			mi.set_surface_override_material(s, _mat_cache[src])
+
+
+static func _polished(src: StandardMaterial3D) -> StandardMaterial3D:
+	var m := src.duplicate() as StandardMaterial3D
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	match src.resource_name:
+		"Holz_Rot_Lack", "Lack_Schwarz", "Lack_Gruen":
+			m.roughness = 0.4
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.55
+			m.clearcoat_roughness = 0.22
+		"Dachziegel", "Firstziegel":
+			m.roughness = 0.42
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.3
+			m.clearcoat_roughness = 0.35
+		"Stein":
+			m.roughness = 0.86
+		"Putz":
+			m.roughness = 0.93
+		"Holz_Dunkel", "Holz_Hell":
+			m.roughness = 0.7
+		"Gold":
+			m.metallic = 1.0
+			m.roughness = 0.3
+		"Papier_Leuchtend":
+			m.emission = Color(1.0, 0.8, 0.55)
+			m.emission_energy_multiplier = 0.75
+		"Papier_Rot_Leuchtend":
+			m.emission = Color(1.0, 0.42, 0.24)
+			m.emission_energy_multiplier = 1.1
+	return m
 
 
 ## Warmes Laternenlicht (ohne Schatten, damit es viele sein dürfen)
@@ -891,6 +965,11 @@ func _build_grass() -> void:
 	mmi.name = "Gras"
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var gm := mesh.surface_get_material(0) as StandardMaterial3D
+	if gm:
+		if not _mat_cache.has(gm):
+			_mat_cache[gm] = _polished(gm)
+		mmi.material_override = _mat_cache[gm]
 	add_child(mmi)
 
 
