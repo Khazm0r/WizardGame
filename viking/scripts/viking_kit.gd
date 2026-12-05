@@ -90,13 +90,18 @@ static func material(key: String) -> Material:
 
 static func _scene(model: String) -> PackedScene:
 	if not _scenes.has(model):
-		_scenes[model] = load(MODELS + model + ".fbx")
+		var path := MODELS + model + ".fbx"
+		# gekauftes Paket liegt nicht im Repo: ohne Modelle bleibt Hrimfjord leer statt abzustürzen
+		_scenes[model] = load(path) if ResourceLoader.exists(path) else null
 	return _scenes[model]
 
 
 ## Alle Meshes einer Datei mit Transformation relativ zur Datei-Wurzel.
 static func _meshes(model: String) -> Array:
-	var root: Node3D = _scene(model).instantiate()
+	var scene := _scene(model)
+	if scene == null:
+		return []
+	var root: Node3D = scene.instantiate()
 	var out := []
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var xf := Transform3D.IDENTITY
