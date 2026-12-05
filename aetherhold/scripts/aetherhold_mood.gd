@@ -18,6 +18,78 @@ static func apply(root: Node3D) -> void:
 	_clouds(root)
 	_floor(root)
 	_surfaces(root)
+	_trees(root)   # nach _surfaces: die Bäume haben eigene Rinden-Texturen
+
+
+## Die klobigen Lavendelbäume werden zu Aetherweiden: echte Baummodelle mit Rinde und Laub
+## aus dem Nature-Kit, das Laub violett gefärbt und leicht glimmend. Beet und Kollision bleiben.
+const TREE_DIR := "res://Game/Stylized Nature MegaKit[Standard]/glTF/"
+const TREE_MODELS := ["TwistedTree_1.gltf", "TwistedTree_3.gltf", "TwistedTree_5.gltf", "TwistedTree_2.gltf", "TwistedTree_4.gltf"]
+const TREE_HEIGHT := 8.5   ## Zielhöhe in Metern
+
+static var _leaf_mats := {}
+
+
+static func _trees(root: Node3D) -> void:
+	var gardens := root.get_node_or_null("Gardens")
+	if gardens == null:
+		return
+	var i := 0
+	for t in gardens.get_children():
+		var old := t.get_node_or_null("Model") as Node3D
+		if old == null:
+			continue
+		var packed := load(TREE_DIR + TREE_MODELS[i % TREE_MODELS.size()]) as PackedScene
+		i += 1
+		if packed == null:
+			continue
+		old.visible = false
+		var tree := packed.instantiate() as Node3D
+		tree.name = "Aetherweide"
+		t.add_child(tree)
+		tree.position = old.position
+		tree.rotation.y = i * 1.7
+		var box := _bounds(tree)
+		var s := TREE_HEIGHT / maxf(box.size.y, 0.1)
+		tree.scale = Vector3.ONE * s
+		for mi in tree.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			for k in m.mesh.get_surface_count():
+				var mat := m.get_active_material(k) as StandardMaterial3D
+				if mat and mat.albedo_texture and mat.albedo_texture.resource_path.get_file().begins_with("Leaves"):
+					m.set_surface_override_material(k, _leaf_mat(mat))
+		# sanftes violettes Licht in der Krone
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(0.7, 0.45, 1.0)
+		glow.light_energy = 0.8
+		glow.omni_range = 7.0
+		glow.light_volumetric_fog_energy = 1.2
+		t.add_child(glow)
+		glow.position = Vector3(0, TREE_HEIGHT * 0.7, 0)
+
+
+static func _leaf_mat(src: StandardMaterial3D) -> StandardMaterial3D:
+	var key := src.get_instance_id()
+	if _leaf_mats.has(key):
+		return _leaf_mats[key]
+	var m := src.duplicate() as StandardMaterial3D
+	m.albedo_color = Color(0.74, 0.62, 1.0)
+	m.emission_enabled = true
+	m.emission = Color(0.42, 0.2, 0.75)
+	m.emission_energy_multiplier = 0.35
+	_leaf_mats[key] = m
+	return m
+
+
+static func _bounds(n: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var b: AABB = m.transform * m.get_aabb()   # Modelle aus dem Kit sind flach aufgebaut
+		box = b if first else box.merge(b)
+		first = false
+	return box
 
 
 static func _environment(root: Node3D) -> void:

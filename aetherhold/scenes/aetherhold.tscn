@@ -36,9 +36,6 @@
 [ext_resource type="PackedScene" path="res://aetherhold/assets/models/ordenshalle_arcanist.glb" id="77_ordenshalle_arcanist"]
 [ext_resource type="PackedScene" path="res://aetherhold/assets/models/ordenshalle_mystic.glb" id="78_ordenshalle_mystic"]
 [ext_resource type="PackedScene" path="res://aetherhold/assets/models/ordenshalle_invoker.glb" id="79_ordenshalle_invoker"]
-[ext_resource type="PackedScene" path="res://aetherhold/assets/models/marktstand_a.glb" id="80_marktstand_a"]
-[ext_resource type="PackedScene" path="res://aetherhold/assets/models/marktstand_b.glb" id="81_marktstand_b"]
-[ext_resource type="PackedScene" path="res://aetherhold/assets/models/marktstand_c.glb" id="82_marktstand_c"]
 [ext_resource type="PackedScene" path="res://aetherhold/assets/models/lavendelbaum_a.glb" id="83_lavendelbaum_a"]
 [ext_resource type="PackedScene" path="res://aetherhold/assets/models/lavendelbaum_b.glb" id="84_lavendelbaum_b"]
 [ext_resource type="PackedScene" path="res://aetherhold/assets/models/insel_fels_a.glb" id="85_insel_fels_a"]
@@ -7897,46 +7894,6 @@ cast_shadow = 0
 transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 2.1, 1.0, 0.0)
 shape = SubResource("BoxS_491")
 
-[node name="Stall0" type="StaticBody3D" parent="Outer/Markt"]
-transform = Transform3D(0.95534, 0.0, 0.29552, 0.0, 1.0, 0.0, -0.29552, 0.0, 0.95534, -4.0, 1.2, 3.0)
-
-[node name="Col" type="CollisionShape3D" parent="Outer/Markt/Stall0"]
-transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
-shape = SubResource("BoxS_492")
-
-[node name="Stand0" parent="Outer/Markt" instance=ExtResource("80_marktstand_a")]
-transform = Transform3D(0.95534, 0.0, 0.29552, 0.0, 1.0, 0.0, -0.29552, 0.0, 0.95534, -4.0, 0.0, 3.0)
-
-[node name="Stall1" type="StaticBody3D" parent="Outer/Markt"]
-transform = Transform3D(0.95534, 0.0, -0.29552, 0.0, 1.0, 0.0, 0.29552, 0.0, 0.95534, 4.0, 1.2, 3.0)
-
-[node name="Col" type="CollisionShape3D" parent="Outer/Markt/Stall1"]
-transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
-shape = SubResource("BoxS_492")
-
-[node name="Stand1" parent="Outer/Markt" instance=ExtResource("81_marktstand_b")]
-transform = Transform3D(0.95534, 0.0, -0.29552, 0.0, 1.0, 0.0, 0.29552, 0.0, 0.95534, 4.0, 0.0, 3.0)
-
-[node name="Stall2" type="StaticBody3D" parent="Outer/Markt"]
-transform = Transform3D(0.62161, 0.0, 0.78333, 0.0, 1.0, 0.0, -0.78333, 0.0, 0.62161, -5.0, 1.2, -3.0)
-
-[node name="Col" type="CollisionShape3D" parent="Outer/Markt/Stall2"]
-transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
-shape = SubResource("BoxS_492")
-
-[node name="Stand2" parent="Outer/Markt" instance=ExtResource("82_marktstand_c")]
-transform = Transform3D(0.62161, 0.0, 0.78333, 0.0, 1.0, 0.0, -0.78333, 0.0, 0.62161, -5.0, 0.0, -3.0)
-
-[node name="Stall3" type="StaticBody3D" parent="Outer/Markt"]
-transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.2, -5.5)
-
-[node name="Col" type="CollisionShape3D" parent="Outer/Markt/Stall3"]
-transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
-shape = SubResource("BoxS_492")
-
-[node name="Stand3" parent="Outer/Markt" instance=ExtResource("80_marktstand_a")]
-transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, -5.5)
-
 [node name="Forge" type="StaticBody3D" parent="Outer/Markt"]
 transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 5.5, 2.2, -3.0)
 
@@ -7970,16 +7927,16 @@ billboard = 1
 double_sided = true
 modulate = Color(1.0, 0.9451, 0.78431, 1.0)
 outline_modulate = Color(0.08, 0.08, 0.24, 0.9)
-text = "Markt & Schmiede"
+text = "Aetherschmiede"
 font_size = 56
 outline_size = 18
 
 [node name="Zone" type="Area3D" parent="Outer/Markt"]
 transform = Transform3D(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.5, 0.0)
 script = ExtResource("6_info_zone")
-prompt = "[E] Markt & Schmiede"
-title = "Markt & Schmiede"
-text = "Ausrüstung kaufen, herstellen und verbessern.\nMit jedem befreiten Shard kommen Händler dazu."
+prompt = "[E] Aetherschmiede"
+title = "Aetherschmiede"
+text = "Hier wird Ausrüstung mit Aether geschmiedet und verbessert."
 
 [node name="Col" type="CollisionShape3D" parent="Outer/Markt/Zone"]
 shape = SubResource("Cyli_497")

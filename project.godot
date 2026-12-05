@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 
 SceneLoader="*res://loading_screen/scene_loader.gd"
 PauseMenu="*res://scripts/ui/pause_menu.gd"
+Music="*res://scripts/audio/music.gd"
 
 [display]
 
