@@ -12,7 +12,7 @@ const WORLD_LIMIT := 56.0   ## weiter weg geht es nicht (dort wird der Wald zu d
 @export var level := 0
 
 var arena: Node3D             ## NatureArena (Gebiet 0) oder JungleArena (Gebiet 1)
-var _jungle: JungleArena      ## nur im Urwald gesetzt
+var _jungle: Node3D           ## eigene Welt mit Schnittstelle (JungleArena, VikingArena) – sonst null
 @onready var player: CharacterBody3D = $Spielfigur
 @onready var player_cam: Camera3D = $Spielfigur/Pivot/SpringArm3D/Camera3D
 
@@ -30,7 +30,9 @@ var _choosing := false      ## Klassenwahl zu Beginn der Expedition ist offen
 func _ready() -> void:
 	arena = get_node_or_null("NatureArena")
 	if arena == null:
-		_jungle = $JungleArena
+		_jungle = get_node_or_null("JungleArena")
+		if _jungle == null:
+			_jungle = $VikingArena
 		arena = _jungle
 	if not Expedition.active:
 		Expedition.start(level)
@@ -55,7 +57,9 @@ func _ready() -> void:
 		if not Expedition.has_loadout():
 			Expedition.spec = &"pyromancer"
 			Expedition.loadout = SpellLibrary.SPECS[&"pyromancer"]["default"].duplicate()
-		if _jungle != null:
+		if _jungle != null and _jungle.has_method("test_views"):
+			_take_custom_shots()
+		elif _jungle != null:
 			_take_jungle_shots()
 		else:
 			_take_test_shots()
@@ -194,13 +198,14 @@ func _spawn_foes() -> void:
 		foe.hair = look["hair"]
 		foe.model_path = look.get("model", "")
 		foe.skin = look.get("skin", 0)
+		foe.tint = look.get("tint", Color(1, 1, 1, 0))
 		foe.start_animation = "Idle_Loop"
 		add_child(foe)
 		var pos := _foe_spot(i)
 		foe.global_position = pos
 		# Blick den Weg hinunter, dem Spieler entgegen
 		if _jungle != null:
-			var target := _jungle.foe_look_at(i)
+			var target: Vector3 = _jungle.foe_look_at(i)
 			foe.look_at(Vector3(target.x, pos.y, target.z), Vector3.UP, true)
 		else:
 			var toward: Vector2 = arena._path_point(info["along"] + 6.0)
@@ -230,7 +235,7 @@ func _place_player() -> void:
 		yaw = Expedition.return_yaw
 	elif _jungle != null:
 		# Start am Eingangsweg im Süden, Blick zur Wiese
-		var start := _jungle.player_start()
+		var start: Dictionary = _jungle.player_start()
 		pos = start["pos"]
 		yaw = start["yaw"]
 	else:
@@ -387,7 +392,7 @@ func _take_jungle_shots() -> void:
 		if not _foes.has(i):
 			continue
 		var foe: Node3D = _foes[i]
-		var look := _jungle.foe_look_at(i)
+		var look: Vector3 = _jungle.foe_look_at(i)
 		var dir := look - foe.global_position
 		dir.y = 0
 		var back := 4.5 if i == 0 else 7.0
@@ -441,6 +446,55 @@ func _take_jungle_shots() -> void:
 	up.pressed = false
 	Input.parse_input_event(up)
 	print("Brückentest: x=%.2f (Ziel < -21), höchster Punkt y=%.2f" % [player.global_position.x, top])
+	get_tree().quit()
+
+
+## Eigene Welt mit test_views() (z. B. Hrimfjord): Start, die Wächter, Boss, feste Blicke,
+## zum Schluss ein Stück Weg zu Fuß (prüft Kollision und Gelände).
+func _take_custom_shots() -> void:
+	await get_tree().create_timer(2.5).timeout   # Rauschbilder der Shader sind dann fertig
+	await _shot_now("_start")
+	for i in 4:
+		if not _foes.has(i):
+			continue
+		var foe: Node3D = _foes[i]
+		var look: Vector3 = _jungle.foe_look_at(i)
+		var dir := look - foe.global_position
+		dir.y = 0
+		player.global_position = foe.global_position + dir.normalized() * (6.0 if i == 3 else 4.5) + Vector3.UP * 0.5
+		player.get_node("Pivot").rotation.y = atan2(dir.x, dir.z)
+		await get_tree().create_timer(1.0).timeout
+		await _shot_now("_foe%d" % i)
+	var free := Camera3D.new()
+	free.fov = 60.0
+	free.far = 500.0
+	add_child(free)
+	free.make_current()
+	var views: Dictionary = _jungle.test_views()
+	for key: String in views:
+		free.look_at_from_position(views[key][0], views[key][1])
+		await get_tree().create_timer(0.5).timeout
+		await _shot_now(key)
+	free.queue_free()
+	player_cam.make_current()
+	# vom Start Richtung Tor laufen
+	var start: Dictionary = _jungle.player_start()
+	player.global_position = start["pos"] + Vector3.UP * 0.6
+	player.get_node("Pivot").rotation.y = start["yaw"] + PI
+	await get_tree().create_timer(0.5).timeout
+	var key_w := InputEventKey.new()
+	key_w.keycode = KEY_W
+	key_w.physical_keycode = KEY_W
+	key_w.pressed = true
+	Input.parse_input_event(key_w)
+	for i in 240:
+		await get_tree().physics_frame
+		if i == 120:
+			await _shot_now("_walk")
+	var up := key_w.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	print("Lauftest: von ", start["pos"], " nach ", player.global_position)
 	get_tree().quit()
 
 

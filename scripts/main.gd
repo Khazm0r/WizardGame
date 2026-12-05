@@ -39,6 +39,7 @@ func _enter_tree() -> void:
 			if arg.begins_with("--level="):
 				Expedition.set_level(int(arg.trim_prefix("--level=")))
 	JungleArena.install_battle_backdrop(self)
+	VikingArena.install_battle_backdrop(self)   # Hrimfjord: Platz vor der Jarlshalle
 
 
 func _ready() -> void:
@@ -308,9 +309,11 @@ func _dress_opponent() -> void:
 	var look: Dictionary = info["look"]
 	var model: String = look.get("model", "")
 	if look["body"] != enemy_node.body or look["outfit"] != enemy_node.outfit or look["hair"] != enemy_node.hair \
-			or model != enemy_node.model_path or int(look.get("skin", 0)) != enemy_node.skin:
+			or model != enemy_node.model_path or int(look.get("skin", 0)) != enemy_node.skin \
+			or look.get("tint", Color(1, 1, 1, 0)) != enemy_node.tint:
 		enemy_node.model_path = model
 		enemy_node.skin = look.get("skin", 0)
+		enemy_node.tint = look.get("tint", Color(1, 1, 1, 0))
 		enemy_node.body = look["body"]
 		enemy_node.outfit = look["outfit"]
 		enemy_node.hair = look["hair"]

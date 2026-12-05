@@ -26,3 +26,7 @@ assets/props/emberfang_staff*
 # Monster für den Urwald (Imp, Puglin)
 !Game/Bestiary - Dungeon Monsters Kit*/Bestiary - Dungeon Monsters Kit*/Exports/GLB (Godot-Unreal)/**
 !Game/Bestiary - Dungeon Monsters Kit*/Bestiary - Dungeon Monsters Kit*/Textures/T_*
+
+# Viking building KitBash (gekauftes Paket, Hrimfjord): Modelle und Texturen bleiben lokal
+viking/models/
+viking/textures/

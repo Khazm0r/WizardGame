@@ -58,10 +58,39 @@ const ENEMIES_URWALD := [
 		"look": {"body": "Male", "outfit": "Peasant", "hair": "None", "model": MONSTER_DIR + "Imp.glb", "skin": 3}, "size": 1.5},
 ]
 
-## Die Gebiete. "world" = Szene zum Herumlaufen, "enemies" = Gegnerliste.
+## Gebiet 2 – Hrimfjord: verschneites Wikingerdorf am Fjord, Nordleute des Frostjarls.
+## Wo sie stehen, bestimmt die Welt (VikingArena.foe_spot): Tor, Dorfplatz, Strand, Jarlshalle.
+## "male" = Anrede in den Meldungen (sonst gilt die der Grunddaten).
+## Raureif-Schleier über den Nordleuten (ModularCharacter.tint)
+const FROST := Color(0.6, 0.82, 1.0, 0.38)
+const ENEMIES_FJORD := [
+	# Späher am Tor: schnell, aber leicht – Aufwärmkampf
+	{"name": "Fjordspäher", "id": &"fjordspaeher", "hp": 62, "dmg": 0.7, "base": &"nordmann",
+		"moves": [&"wurfaxt", &"schwerthieb", &"schildwall", &"schildbrecher"],
+		"portrait": &"fjordspaeher",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "Hair_Buzzed", "tint": FROST}, "size": 1.0},
+	# Schildmaid auf dem Dorfplatz: Schildwall und Berserkerwut
+	{"name": "Schildmaid Sigrun", "id": &"schildmaid", "hp": 80, "dmg": 0.75, "base": &"nordmann", "male": false,
+		"moves": [&"wurfaxt", &"schwerthieb", &"schildbrecher", &"schildwall", &"berserkerwut", &"taeuschung"],
+		"portrait": &"schildmaid",
+		"look": {"body": "Female", "outfit": "Ranger", "hair": "Hair_Long", "tint": FROST}, "size": 1.05},
+	# Runenskalde am Strand: ritzt Eisrunen, trinkt Met
+	{"name": "Runenskalde Ulfr", "id": &"runenskalde", "hp": 96, "dmg": 0.85, "base": &"nordmann",
+		"moves": [&"schwerthieb", &"schildbrecher", &"eisrune", &"methorn", &"frostbiss", &"schildwall"],
+		"portrait": &"runenskalde",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "Hair_Beard", "tint": FROST}, "size": 1.1},
+	# Boss: alle Züge, in Phase 2 dazu der Ruf nach Walhall
+	{"name": "Frostjarl Hrimgar", "id": &"frostjarl", "hp": 140, "dmg": 0.9, "base": &"nordmann", "moves": [], "boss": true,
+		"portrait": &"frostjarl",
+		"look": {"body": "Male", "outfit": "Ranger", "hair": "Hair_Beard", "tint": Color(0.5, 0.78, 1.0, 0.6)}, "size": 1.35},
+]
+
+## Die Gebiete. "world" = Szene zum Herumlaufen, "enemies" = Gegnerliste,
+## "arena" = eigene Kampfkulisse (sonst die Waldlichtung bzw. der Urwald).
 const LEVELS := [
 	{"name": "Wald der Lebenshexe", "world": "res://scenes/expedition.tscn", "enemies": ENEMIES_WALD},
 	{"name": "Urwald der vier Lichtungen", "world": "res://scenes/expedition_jungle.tscn", "enemies": ENEMIES_URWALD},
+	{"name": "Hrimfjord", "world": "res://scenes/expedition_viking.tscn", "enemies": ENEMIES_FJORD, "arena": "viking"},
 ]
 
 static var level := 0                     ## aktuelles Gebiet (Index in LEVELS)
@@ -133,7 +162,7 @@ static func enemy_def(i: int) -> Dictionary:
 	var def: Dictionary = base.duplicate()
 	def["name"] = info["name"]
 	def["hp"] = info["hp"]
-	for key: String in ["portrait", "school"]:
+	for key: String in ["portrait", "school", "male"]:
 		if info.has(key):
 			def[key] = info[key]
 	var wanted: Array = info["moves"]
@@ -141,6 +170,10 @@ static func enemy_def(i: int) -> Dictionary:
 	for m: Dictionary in base["moves"]:
 		if wanted.is_empty() or m["id"] in wanted:
 			moves.append(_scaled(m, info["dmg"]))
+	# Finten nur, wenn beide Züge, die dahinterstecken können, auch dabei sind
+	var ids: Array = moves.map(func(m: Dictionary) -> StringName: return m["id"])
+	moves = moves.filter(func(m: Dictionary) -> bool:
+		return not m.has("options") or (m["options"] as Array).all(func(o: StringName) -> bool: return o in ids))
 	def["moves"] = moves
 	return def
 

@@ -91,8 +91,34 @@ const IMP := {
 	],
 }
 
+## ---------------------------------------------------------------- Hrimfjord
+## Nordleute des Frostjarls: Äxte, Schildwall, Berserkerwut und Eisrunen.
+const NORDMANN := {
+	"name": "Nordmann", "portrait": &"fjordspaeher", "school": &"eis", "hp": 100, "male": true,
+	"moves": [
+		{"id": &"wurfaxt", "art": &"ausfall", "name": "Wurfaxt", "intent": Intent.QUICK, "dmg": 8, "weight": 3.0},
+		{"id": &"schwerthieb", "art": &"klingenhieb", "name": "Schwerthieb", "intent": Intent.NORMAL, "dmg": 14, "weight": 3.0},
+		{"id": &"schildbrecher", "art": &"meisterhieb", "name": "Schildbrecher", "intent": Intent.HEAVY, "dmg": 25, "weight": 2.0},
+		{"id": &"schildwall", "art": &"abwehrhaltung", "name": "Schildwall", "intent": Intent.GUARD, "weight": 2.0},
+		{"id": &"berserkerwut", "art": &"klingenwirbel", "name": "Berserkerwut", "intent": Intent.SPECIAL,
+			"dmg": 7, "hits": 3, "hint": "3 Treffer – Parade hält nur den ersten auf", "weight": 1.5},
+		{"id": &"eisrune", "art": &"klingenparade", "name": "Eisrune ritzen", "intent": Intent.SETUP, "weight": 2.0,
+			"then": {"id": &"frostbann", "art": &"klingenbrecher", "name": "Frostbann",
+				"intent": Intent.HEAVY, "dmg": 35}},
+		{"id": &"methorn", "art": &"bluetensegen", "name": "Methorn", "intent": Intent.SPECIAL, "heal": 15,
+			"hint": "trinkt Met und heilt sich – jetzt Druck machen", "weight": 1.0},
+		{"id": &"taeuschung", "art": &"riposte", "name": "Täuschung", "intent": Intent.FEINT,
+			"options": [&"wurfaxt", &"schildbrecher"], "weight": 1.5},
+		{"id": &"frostbiss", "art": &"todesstoss", "name": "Frostbiss", "intent": Intent.NORMAL, "dmg": 12, "leech": 0.6,
+			"hint": "die Kälte nährt ihn – Parade oder Schild schmälert den Raub", "weight": 1.4},
+		{"id": &"walhallruf", "art": &"klingenwirbel", "name": "Ruf nach Walhall", "intent": Intent.SETUP, "phase": 2, "weight": 2.0,
+			"then": {"id": &"jarlszorn", "art": &"meisterhieb", "name": "Zorn des Frostjarls",
+				"intent": Intent.SPECIAL, "dmg": 14, "hits": 3, "hint": "3 Treffer – Schild fängt alle ab"}},
+	],
+}
+
 ## Grunddaten nach Kennung ("base" in Expedition.ENEMIES_*).
-const BASES := {&"lebenshexe": LEBENSHEXE, &"puglin": PUGLIN, &"imp": IMP}
+const BASES := {&"lebenshexe": LEBENSHEXE, &"puglin": PUGLIN, &"imp": IMP, &"nordmann": NORDMANN}
 
 
 static func base(id: StringName) -> Dictionary:

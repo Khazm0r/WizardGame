@@ -7,8 +7,9 @@ extends "res://aetherhold/scripts/hub.gd"
 ## Die Demo-Tasten des Assets (U: Shard freischalten, K: Angriff) sind hier aus.
 
 ## Welcher Anker führt in welches Gebiet (Index in Expedition.LEVELS).
-## Farben passen zu den alten Shard-Toren: blau = Wald der Lebenshexe, grün = Urwald.
-const SHARD_LEVELS := {"frost": 0, "hain": 1}
+## blau (Frost) = Hrimfjord (verschneites Wikingerdorf), grün (Hain) = Urwald,
+## violett (Totenmark) = Wald der Lebenshexe.
+const SHARD_LEVELS := {"frost": 2, "hain": 1, "toten": 0}
 ## Merkt sich, durch welchen Anker man gereist ist (für die Rückkehr)
 const RETURN_META := &"aetherhold_return_anchor"
 
@@ -164,26 +165,14 @@ func _take_test_shots() -> void:
 	await _snap("ausruestung")
 	_gear.close()
 	await get_tree().create_timer(0.5).timeout
-	# Echte Reise: an den Urwald-Anker treten, E, Ladebildschirm -> Gebiet -> zurück
+	# Echte Reise: an den Frost-Anker treten, E, Ladebildschirm -> Hrimfjord -> Kampf -> zurück
 	for a in $Anchors.get_children():
-		if a.shard_id == "hain":
+		if a.shard_id == "frost":
 			_stand_before(a, 2.5)
 	await get_tree().create_timer(1.0).timeout
 	print("Aethershot: am Anker | Prompt: ", ui.prompt.text)
 	var helper := Node.new()
-	var gd := GDScript.new()
-	gd.source_code = """extends Node
-var shot := ""
-func _ready():
-	await get_tree().create_timer(14.0).timeout
-	print("Aethershot: im Gebiet: ", get_tree().current_scene.scene_file_path)
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(shot + "_gebiet.png")
-	Engine.set_meta(&"aethershot_back", true)
-	SceneLoader.change_scene(Expedition.HUB_SCENE)
-"""
-	gd.reload()
-	helper.set_script(gd)
+	helper.set_script(load("res://tools/flow_test.gd"))
 	helper.set("shot", _shot)
 	get_tree().root.add_child(helper)
 	if focus:
