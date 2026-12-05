@@ -24,11 +24,25 @@ var spec: StringName = &"pyromancer"
 var force_card: StringName    # Test: diese Karte bevorzugt spielen
 var _ally_orbs := {}          # Verbündeten-id -> leuchtende Kugel neben dir
 var _leaving := false         # Szenenwechsel läuft schon
+var _test_foe := -1           # Test (--foe=): dieser Gegner des Gebiets statt des Bosses
+var _turn_circles: TurnCircles   # Stand- und Gehilfenkreise + Uhrzeiger als Zug-Anzeige
+## Kampfkamera: schräg hinter dir (etwas über deine Schulter), Blick mehr zum Gegner.
+const CAM_LOOK := Vector3(0, 0.3, -1.3)
 const ALLY_SPOTS := [Vector3(-1.3, 1.1, 0.5), Vector3(1.3, 1.1, 0.5), Vector3(0.0, 1.7, 1.2)]
+const INTRO_TIME := 1.4
+
+
+## Im Urwald (Gebiet 1) steht der Kampfkreis auf der Urwald-Wiese statt im Wald.
+func _enter_tree() -> void:
+	if not Expedition.active:   # direkter Testlauf: Gebiet schon hier festlegen
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--level="):
+				Expedition.set_level(int(arg.trim_prefix("--level=")))
+	JungleArena.install_battle_backdrop(self)
 
 
 func _ready() -> void:
-	cam.look_at(Vector3(0, 0.2, -0.8))
+	cam.look_at(CAM_LOOK)
 	# Figuren schauen sich an (Quaternius-Modelle blicken in +Z → use_model_front)
 	player_node.look_at(Vector3(enemy_node.position.x, 0, enemy_node.position.z), Vector3.UP, true)
 	enemy_node.look_at(Vector3(player_node.position.x, 0, player_node.position.z), Vector3.UP, true)
@@ -38,7 +52,13 @@ func _ready() -> void:
 	var circle_mat := ShaderMaterial.new()
 	circle_mat.shader = preload("res://shaders/battle_circle.gdshader")
 	circle_mat.set_shader_parameter("circle_tex", preload("res://assets/circle/battle_circle.png"))
+	circle_mat.set_shader_parameter("clock_tex", preload("res://assets/ui/clock_face.png"))
 	circle.material_override = circle_mat
+	# Standkreise für dich und den Gegner; der Stern im Kampfkreis zeigt, wer dran ist
+	_turn_circles = TurnCircles.new()
+	_turn_circles.name = "TurnCircles"
+	add_child(_turn_circles)
+	_turn_circles.setup(player_node.position, enemy_node.position, circle_mat)
 
 	# Nur zum automatischen Testen:
 	# godot -- --screenshot=C:/pfad/bild.png [--spec=duelist]
@@ -50,16 +70,29 @@ func _ready() -> void:
 			force_card = StringName(arg.trim_prefix("--force="))
 		elif arg.begins_with("--spec="):
 			spec = StringName(arg.trim_prefix("--spec="))
-		elif arg == "--timeline":
-			ClassScreen.combat_mode = &"timeline"
+		# Direkter Testlauf (ohne Kampfwelt): Gebiet und Gegner wählen, z. B. --level=1 --foe=0
+		elif arg.begins_with("--level=") and not Expedition.active:
+			Expedition.set_level(int(arg.trim_prefix("--level=")))
+		elif arg.begins_with("--foe=") and not Expedition.active:
+			_test_foe = clampi(int(arg.trim_prefix("--foe=")), 0, Expedition.ENEMIES.size() - 1)
+
+	# Über den Kampfübergang gekommen: Kamera schwenkt von hinter dir in die Arena
+	var intro := SceneLoader.take_battle_intro() and not autoplay
+	if intro:
+		_intro_sweep()
 
 	# Kampfwelt: ab dem 2. Kampf stehen Klasse und Zauber schon fest
 	if Expedition.in_battle():
+		SceneLoader.preload_scene(Expedition.WORLD_SCENE)   # Rückweg ohne Ladebildschirm
 		_dress_opponent()
 		if Expedition.has_loadout():
 			spec = Expedition.spec
-			_start_battle.call_deferred(Expedition.loadout)
+			if intro:
+				await _wait(INTRO_TIME * 0.8)
+			_start_battle(Expedition.loadout)
 			return
+	else:
+		_dress_opponent()
 
 	var classes := ClassScreen.new()
 	add_child(classes)
@@ -91,12 +124,13 @@ func _start_battle(ids: Array) -> void:
 	var foe_def := EnemyLibrary.LEBENSHEXE
 	if Expedition.in_battle():
 		foe_def = Expedition.enemy_def(Expedition.current)
+	elif _test_foe >= 0 or Expedition.level != 0:   # Testlauf mit --level / --foe
+		foe_def = Expedition.enemy_def(_direct_foe())
 		Expedition.spec = spec
 		Expedition.loadout = ids
 	var me := SpellLibrary.make_player("Du", spec, 100, ids)
 	Gear.apply(me)   # Ausrüstung: mehr Leben, Schaden, Schutz
 	battle = Battle.new(me, foe_def)
-	battle.timeline = ClassScreen.combat_mode == &"timeline"
 	hud = BattleHud.new()
 	add_child(hud)
 	hud.setup(battle)
@@ -104,11 +138,8 @@ func _start_battle(ids: Array) -> void:
 	hud.potion_chosen.connect(_take_turn.bind(null))
 	if autoplay:
 		_capture_series()
-	if battle.timeline:
-		battle.start_round()
-		_timeline_step()
-	else:
-		_next_round()
+	battle.start_round()
+	_timeline_step()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -120,79 +151,54 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leaving = true
 			if Expedition.in_battle():
 				Expedition.current = -1
-				SceneLoader.change_scene(Expedition.WORLD_SCENE)
+				_leave_to_world()
 			else:
 				SceneLoader.change_scene("res://hub/scenes/hub.tscn")
 
 
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds).timeout
+	await get_tree().create_timer(seconds, false).timeout   # steht still, solange pausiert ist (Tab-Legende)
 
 
 func _above(node: Node3D, height := 2.0) -> Vector3:
+	if node is ModularCharacter:   # Monster sind kleiner/größer als ein Mensch
+		height = (node as ModularCharacter).fit_height(height)
 	return node.global_position + Vector3.UP * height
 
 
 # ---------------------------------------------------------------- Ablauf eines Zuges
 
-func _next_round() -> void:
-	battle.start_round()
-	var iv := battle.intent_view()
-	if battle.finisher_ready():
-		hud.show_message("%s taumelt – setze den Todesstoß!" % battle.enemy.display_name)
-	else:
-		hud.show_message("Zug %d – Ansage: %s. Wähle deine Antwort" % [battle.round_no, iv["title"]])
-	_pulse_circle(iv["color"])
-	hud.set_input(true)
-	if autoplay:
-		await _wait(0.9)
-		var pick := battle.suggest()
-		for c in battle.player.skills:
-			if c.id == force_card and battle.available(c) and not battle.finisher_ready():
-				pick = c
-		_take_turn(pick)
-
-
 func _take_turn(card: SpellCard) -> void:
 	hud.set_input(false)
 	var res := battle.player_act(card)
 	await _show_player(res)
-	if battle.timeline:
-		if res["pushed"] > 0 and not battle.is_over():
-			SpellVfx.floating_text(self, _above(enemy_node, 3.0), "Zurückgeworfen in der Zeit!", Color(0.75, 0.6, 1.0), 90)
-			await _wait(0.5)
-		_timeline_step()
-		return
-	if res["again"] and not battle.is_over():   # Schnellzauber: gleich noch einmal
-		hud.show_message("Schnellzauber – du bist noch einmal dran!")
-		hud.set_input(true)
-		if autoplay:
-			await _wait(0.9)
-			_take_turn(battle.suggest())
-		return
-	if not battle.is_over():
-		await _wait(0.3)
-		await _show_enemy(battle.enemy_act())
-	if not battle.is_over():
-		await _show_end(battle.end_round())
-	if battle.is_over():
-		_finish()
-	else:
-		_next_round()
+	if res["pushed"] > 0 and not battle.is_over():
+		SpellVfx.floating_text(self, _above(enemy_node, 3.0), "Zurückgeworfen in der Zeit!", Color(0.75, 0.6, 1.0), 90)
+		hud.show_pushed()
+		await _wait(0.5)
+	_timeline_step()
 
 
-# ---------------------------------------------------------------- Kampfsystem Zeitleiste
-# Wer auf der Zeitleiste vorne steht, ist dran. Du kannst also mehrmals hintereinander
-# dran sein (schnelle Zauber) oder der Gegner (nach langsamen Zaubern).
+# ---------------------------------------------------------------- Zeitleiste
+# Wer auf der Zeitleiste vorne steht, ist dran: du, einer deiner Verbündeten oder der
+# Gegner. Du kannst also mehrmals hintereinander dran sein (schnelle Zauber) oder der
+# Gegner (nach langsamen Zaubern). Beschworene Verbündete handeln in eigenen Zügen.
 # Ein Gegnerzug: seine Ansage ausführen -> Zugende (Brand, Fallen …) -> neue Ansage.
 
 func _timeline_step() -> void:
 	if battle.is_over():
 		_finish()
 		return
-	if not battle.player_turn_next():
+	var next := battle.next_actor()
+	hud.next_turn()
+	if next["kind"] == &"ally":
 		hud.set_input(false)
-		await _wait(0.3)
+		await _show_ally_turn(battle.ally_act(next["ally"]))
+		_timeline_step()
+		return
+	if next["kind"] == &"enemy":
+		hud.set_input(false)
+		await _set_turn(false)
 		await _show_enemy(battle.enemy_act())
 		if not battle.is_over():
 			await _show_end(battle.end_round())
@@ -202,6 +208,8 @@ func _timeline_step() -> void:
 			hud.refresh()
 		_timeline_step()
 		return
+	# erst wenn der Stundenzeiger auf dich zeigt, darfst du handeln
+	await _set_turn(true)
 	var iv := battle.intent_view()
 	if battle.finisher_ready():
 		hud.show_message("%s taumelt – setze den Todesstoß!" % battle.enemy.display_name)
@@ -210,7 +218,11 @@ func _timeline_step() -> void:
 	hud.set_input(true)
 	if autoplay:
 		await _wait(0.9)
-		_take_turn(battle.suggest())
+		var pick := battle.suggest()
+		for c in battle.player.skills:
+			if c.id == force_card and battle.available(c) and not battle.finisher_ready():
+				pick = c
+		_take_turn(pick)
 
 
 func _finish() -> void:
@@ -233,36 +245,72 @@ func _finish_expedition(won: bool) -> void:
 	var boss := Expedition.mark_won()
 	_leaving = true
 	if boss:
-		hud.show_message("Die %s ist besiegt! Zurück zum Hub …" % battle.enemy.display_name)
+		hud.show_message("%s %s ist besiegt! Zurück zum Hub …" % ["Der" if battle.enemy_def.get("male", false) else "Die", battle.enemy.display_name])
 	else:
-		hud.show_message("Sieg! Noch %d Wächter – zurück in die Welt …" % Expedition.guards_left() if Expedition.guards_left() > 0 else "Sieg! Jetzt wartet der Boss in der Arena …")
+		hud.show_message("Sieg! Noch %d Wächter – zurück in die Welt …" % Expedition.guards_left() if Expedition.guards_left() > 0 else "Sieg! Jetzt wartet der Boss auf dich …")
 	# Beute: manchmal lässt der Gegner etwas fallen (der Boss immer)
-	var drop := Gear.roll_drop(foe_index)
-	if not drop.is_empty():
-		await _wait(1.2)
+	# (Bosse lassen zusätzlich eine Rune fallen)
+	var drops := Gear.roll_drops(foe_index)
+	for k in drops.size():
+		await _wait(1.2 if k == 0 else 0.3)
 		var popup := LootPopup.new()
 		add_child(popup)
-		popup.setup(drop)
+		popup.setup(drops[k])
 		if autoplay:
 			await _wait(0.6)
-			await _shot("loot")
+			await _shot("loot" if k == 0 else "loot%d" % k)
 			popup.stash()
 		await popup.done
 	if autoplay:
 		return
-	await _wait(0.8 if not drop.is_empty() else 2.5)
+	await _wait(0.8 if not drops.is_empty() else 2.5)
 	if boss:
 		Expedition.reset()
 		SceneLoader.change_scene("res://hub/scenes/hub.tscn")
 	else:
-		SceneLoader.change_scene(Expedition.WORLD_SCENE)
+		_leave_to_world()
+
+
+## Zurück in die Kampfwelt – gleiches Gebiet, also ohne Ladebildschirm.
+func _leave_to_world() -> void:
+	if hud != null:
+		hud.visible = false
+	SceneLoader.leave_battle(Expedition.WORLD_SCENE)
+
+
+## Kamera startet über deiner Schulter (wie eben noch in der Welt) und schwenkt
+## im Bogen auf die seitliche Kampfansicht.
+func _intro_sweep() -> void:
+	var end_pos := cam.position
+	var end_look := CAM_LOOK
+	var start_pos := player_node.position + Vector3(0.9, 2.1, 2.6)
+	var start_look := enemy_node.position + Vector3.UP * 1.3
+	var bend := Vector3(end_pos.x * 0.85, end_pos.y + 1.4, start_pos.z + 3.0)
+	var apply := func(t: float) -> void:
+		var a := start_pos.lerp(bend, t)
+		var b := bend.lerp(end_pos, t)
+		cam.position = a.lerp(b, t)
+		cam.look_at(start_look.lerp(end_look, t))
+	apply.call(0.0)
+	var tw := create_tween()
+	tw.tween_method(apply, 0.0, 1.0, INTRO_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+## Gegner eines direkt gestarteten Kampfes: der Boss des Gebiets (Test: --foe=<index>).
+func _direct_foe() -> int:
+	return _test_foe if _test_foe >= 0 else Expedition.BOSS
 
 
 ## Kampfwelt: der Gegner sieht aus wie in der Welt (Boss etwas größer).
 func _dress_opponent() -> void:
-	var info: Dictionary = Expedition.ENEMIES[Expedition.current]
+	# ohne Expedition (Kampf direkt gestartet) ist der Gegner der Boss
+	var info: Dictionary = Expedition.ENEMIES[Expedition.current if Expedition.in_battle() else _direct_foe()]
 	var look: Dictionary = info["look"]
-	if look["body"] != enemy_node.body or look["outfit"] != enemy_node.outfit or look["hair"] != enemy_node.hair:
+	var model: String = look.get("model", "")
+	if look["body"] != enemy_node.body or look["outfit"] != enemy_node.outfit or look["hair"] != enemy_node.hair \
+			or model != enemy_node.model_path or int(look.get("skin", 0)) != enemy_node.skin:
+		enemy_node.model_path = model
+		enemy_node.skin = look.get("skin", 0)
 		enemy_node.body = look["body"]
 		enemy_node.outfit = look["outfit"]
 		enemy_node.hair = look["hair"]
@@ -282,7 +330,7 @@ func _show_player(res: Dictionary) -> void:
 		hud.refresh()
 		SpellVfx.rise(self, player_node.global_position, Color(0.5, 1.0, 0.5))
 		SpellVfx.floating_text(self, _above(player_node), "+%d" % res["heal"], Color(0.4, 1.0, 0.4))
-		await _wait(0.9)
+		await _wait(1.3)   # so lange läuft der Trank im HUD leer
 		return
 
 	var color := Schools.color(card.school)
@@ -327,6 +375,11 @@ func _show_player(res: Dictionary) -> void:
 				await _wait(0.2)
 				if SPELL_SCENES.has(card.id):   # Zauber mit eigener Animation
 					await _play_spell_scene(card.id, enemy_node)
+				elif card.kind == K.FINISHER:   # Todesstoß: eigene Inszenierung bis zum Einschlag
+					# Kinomodus: ganze Anzeige aus, nur der Angriff; danach blendet sie wieder ein
+					await hud.cinema(true, 0.3)
+					var fx: FinisherFx = await FinisherFx.strike(self, cam, player_node, enemy_node)
+					fx.tree_exiting.connect(func() -> void: hud.cinema(false, 0.6))
 				else:
 					for i in card.hits - 1:   # Kettenblitz & Co.: mehrere Treffer
 						_shoot(player_node, enemy_node, color)
@@ -364,6 +417,9 @@ func _show_player(res: Dictionary) -> void:
 				if res["interrupted"]:
 					await _wait(0.35)
 					SpellVfx.floating_text(self, _above(enemy_node, 2.5), "Unterbrochen!", Color(0.75, 0.6, 1.0), 100)
+				if not res["rally"].is_empty():   # Ultimates der Invoker: alle Verbündeten schlagen mit zu
+					await _wait(0.3)
+					await _show_ally_hits(res["rally"])
 	if res["frozen"]:
 		await _wait(0.3)
 		SpellVfx.ring(self, enemy_node.global_position, Schools.color(&"eis"), 3)
@@ -395,19 +451,11 @@ func _show_enemy(res: Dictionary) -> void:
 	var foe := battle.enemy.display_name
 	print("    %s: %s" % [foe, res])
 	if res["skipped"] == "stagger":
-		hud.show_message("%s taumelt – ihr Zug fällt aus" % foe)
+		hud.show_message("%s taumelt – %s Zug fällt aus" % [foe, "sein" if battle.enemy_def.get("male", false) else "ihr"])
 		await _wait(0.9)
 		return
 	if res["skipped"] == "interrupt":
 		hud.show_message("%s wurde unterbrochen" % foe)
-		await _wait(0.9)
-		return
-	if res["skipped"] == "frozen":
-		hud.show_message("%s ist eingefroren – ihr Zug fällt aus" % foe)
-		await _wait(0.9)
-		return
-	if res["skipped"] == "time":
-		hud.show_message("Die Zeit steht still – %s kann nicht handeln" % foe)
 		await _wait(0.9)
 		return
 
@@ -446,6 +494,9 @@ func _show_enemy(res: Dictionary) -> void:
 				text += "  Gift!"
 			SpellVfx.floating_text(self, _above(player_node), text, Color(1.0, 0.35, 0.25))
 			_hit(player_node, res["killed"])
+			if res["leech"] > 0:   # Lebensraub: das geraubte Leben steigt beim Gegner auf
+				SpellVfx.rise(self, enemy_node.global_position, color)
+				SpellVfx.floating_text(self, _above(enemy_node, 2.4), "+%d  Lebensraub" % res["leech"], Color(0.4, 1.0, 0.4), 80)
 		if res["absorbed"] > 0:
 			SpellVfx.floating_text(self, _above(player_node, 2.6), "+%d Mana" % res["absorbed"], Color(0.5, 0.8, 1.0), 80)
 		if res["reflected"] > 0:
@@ -481,9 +532,6 @@ func _show_end(res: Dictionary) -> void:
 		SpellVfx.burst(self, _above(enemy_node, 1.0), Schools.color(&"fluch"), 16)
 		SpellVfx.floating_text(self, _above(enemy_node, 2.0), "Fluch −%d" % res["curse_dmg"], Schools.color(&"fluch"), 80)
 		busy = true
-	if not res["ally_hits"].is_empty():
-		await _show_ally_hits(res["ally_hits"])
-		busy = true
 	_sync_allies()
 	if res["poison_dmg"] > 0:
 		SpellVfx.floating_text(self, _above(player_node, 2.3), "Gift −%d" % res["poison_dmg"], Color(0.6, 0.9, 0.3), 80)
@@ -497,35 +545,41 @@ func _show_end(res: Dictionary) -> void:
 
 # ---------------------------------------------------------------- Verbündete (Invoker)
 
-## Eine leuchtende Kugel je Verbündetem schwebt neben dir.
+## Dein Gehilfe (höchstens einer) schwebt als leuchtende Kugel über seinem Gehilfenkreis.
+## Eine neue Beschwörung ersetzt ihn: alte Kugel zerfällt, neue erscheint.
 func _sync_allies() -> void:
-	var ids: Array = []
+	var keys: Array = []
 	for a: Dictionary in battle.player.allies:
-		ids.append(a["id"])
-		if not _ally_orbs.has(a["id"]):
+		keys.append(a["uid"])
+		if not _ally_orbs.has(a["uid"]):
 			var orb := SpellVfx.orb(self, a["color"])
-			_ally_orbs[a["id"]] = orb
-			SpellVfx.burst(self, player_node.global_position + Vector3.UP, a["color"], 30)
-	for id: StringName in _ally_orbs.keys():
-		if id not in ids:
-			var orb: Node3D = _ally_orbs[id]
+			_ally_orbs[a["uid"]] = orb
+			orb.global_position = _minion_pos()
+			SpellVfx.burst(self, orb.global_position, a["color"], 30)
+	for key: int in _ally_orbs.keys():
+		if key not in keys:
+			var orb: Node3D = _ally_orbs[key]
 			SpellVfx.burst(self, orb.global_position, Color(0.8, 0.8, 0.8), 20)
 			orb.queue_free()
-			_ally_orbs.erase(id)
-	var i := 0
-	for id: StringName in ids:
-		var orb: Node3D = _ally_orbs[id]
-		orb.global_position = player_node.global_position + ALLY_SPOTS[i % ALLY_SPOTS.size()]
-		i += 1
+			_ally_orbs.erase(key)
+	if _turn_circles:
+		_turn_circles.set_minion(true, not keys.is_empty())
+
+
+## Wo dein Gehilfe schwebt: über deinem Gehilfenkreis.
+func _minion_pos() -> Vector3:
+	if _turn_circles:
+		return _turn_circles.minion_spot(true) + Vector3(0, player_node.global_position.y + 0.45, 0)
+	return player_node.global_position + ALLY_SPOTS[0]
 
 
 func _show_ally_hits(hits: Array) -> void:
 	hud.show_message("Deine Verbündeten greifen an")
 	for h: Dictionary in hits:
 		var from := player_node.global_position + Vector3.UP * 1.2
-		if _ally_orbs.has(h["id"]):
-			from = (_ally_orbs[h["id"]] as Node3D).global_position
-		await SpellVfx.projectile(self, from, enemy_node.global_position + Vector3.UP * 1.2, h["color"], 0.35).finished
+		if _ally_orbs.has(h["uid"]):
+			from = (_ally_orbs[h["uid"]] as Node3D).global_position
+		await SpellVfx.projectile(self, from, _above(enemy_node, 1.2), h["color"], 0.35).finished
 		SpellVfx.floating_text(self, _above(enemy_node, 2.0 + randf() * 0.4), "%s −%d" % [h["name"], h["dmg"]], h["color"], 85)
 		_hit(enemy_node, battle.enemy.is_dead())
 		hud.refresh()
@@ -534,11 +588,51 @@ func _show_ally_hits(hits: Array) -> void:
 		await _wait(0.12)
 
 
+## Ein Verbündeter ist auf der Zeitleiste dran: seine Kugel leuchtet auf, steigt kurz
+## an und schießt auf den Gegner (Schutz-Verbündete halten Wache). Der Zeiger im
+## Kampfkreis bleibt auf deiner Seite – dein Verbündeter handelt für dich.
+func _show_ally_turn(res: Dictionary) -> void:
+	await _set_turn(true)
+	var col: Color = res["color"]
+	var orb: Node3D = _ally_orbs.get(res["uid"])
+	var from := player_node.global_position + Vector3.UP * 1.2
+	if is_instance_valid(orb):
+		from = orb.global_position
+		var tw := orb.create_tween()
+		tw.tween_property(orb, "scale", Vector3.ONE * 1.6, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(orb, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_SINE)
+	SpellVfx.ring(self, Vector3(from.x, player_node.global_position.y, from.z), col, 1)
+	_pulse_circle(col)
+	if _turn_circles:
+		_turn_circles.flash_minion(true)
+	if res["attacked"]:
+		hud.show_message("%s greift an" % res["name"])
+		await _wait(0.3)
+		SpellVfx.burst(self, from, col, 18)
+		await SpellVfx.projectile(self, from, _above(enemy_node, 1.2), col, 0.4).finished
+		SpellVfx.floating_text(self, _above(enemy_node, 2.0 + randf() * 0.4), "%s −%d" % [res["name"], res["dmg"]], col.lightened(0.2), 95)
+		_hit(enemy_node, res["killed"])
+		hud.refresh()
+		if res["broke"]:
+			await _show_break()
+	else:
+		hud.show_message("%s hält Wache" % res["name"])
+		SpellVfx.ring(self, player_node.global_position, col, 2)
+		SpellVfx.floating_text(self, _above(player_node, 2.4), "%s schützt dich  −%d %%" % [res["name"], roundi(res["guard"] * 100.0)], col.lightened(0.3), 80)
+		await _wait(0.5)
+	if res["expired"]:
+		await _wait(0.25)
+		SpellVfx.floating_text(self, from + Vector3.UP * 0.6, "%s verschwindet" % res["name"], Color(0.85, 0.85, 0.85), 70)
+	_sync_allies()
+	hud.refresh()
+	await _wait(0.55)
+
+
 # ---------------------------------------------------------------- Bausteine
 
 func _shoot(from_node: ModularCharacter, to_node: ModularCharacter, color: Color) -> void:
-	var from := from_node.global_position + Vector3.UP * 1.35 + from_node.global_basis.z * 0.7
-	await SpellVfx.projectile(self, from, to_node.global_position + Vector3.UP * 1.2, color).finished
+	var from := _above(from_node, 1.35) + from_node.global_basis.z * 0.7
+	await SpellVfx.projectile(self, from, _above(to_node, 1.2), color).finished
 
 
 func _play_spell_scene(id: StringName, target: ModularCharacter) -> void:
@@ -558,9 +652,21 @@ func _hit(node: ModularCharacter, killed: bool) -> void:
 		node.play(IDLE)
 
 
-func _pulse_circle(color: Color) -> void:
+## Zug-Anzeige: der Stundenzeiger der Uhr dreht sich zu dem, der dran ist.
+## Gehandelt wird erst, wenn er angekommen ist (darum mit await aufrufen).
+func _set_turn(player_turn: bool) -> void:
+	if _turn_circles:
+		_turn_circles.set_turn(player_turn)
+		await _turn_circles.wait_hand()
+
+
+## Grundfarbe des Kampfkreises für Effekte (der Kreis selbst ist Gold, Elfenbein
+## und Weinrot, siehe battle_circle.gdshader).
+const CIRCLE_COLOR := Color(1.0, 0.74, 0.28)
+
+## Kampfkreis kurz aufleuchten lassen. Seine Farbe bleibt immer gleich (CIRCLE_COLOR).
+func _pulse_circle(_color: Color = CIRCLE_COLOR) -> void:
 	var mat := circle.get_active_material(0) as ShaderMaterial
-	mat.set_shader_parameter("school_color", color)
 	var tw := create_tween()
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("pulse", v), 0.0, 1.0, 0.15)
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("pulse", v), 1.0, 0.0, 1.0)

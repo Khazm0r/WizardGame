@@ -19,3 +19,6 @@ Game/**
 !Game/Universal Base Characters*/Universal Base Characters*/Base Characters/Godot - UE/**
 !Game/Universal Base Characters*/Universal Base Characters*/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/**
 !Game/Universal Animation Library*/Universal Animation Library*/Unreal-Godot/**
+
+# Ungenutzt und sehr groß (75 MB + Texturen): bleibt lokal
+assets/props/emberfang_staff*

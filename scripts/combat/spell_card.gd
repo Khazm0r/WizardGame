@@ -24,7 +24,7 @@ enum Kind { DAMAGE, HEAL, SHIELD, PARRY, INTERRUPT, FINISHER, BUFF, SUMMON }
 @export var parry_heavy := 0.75
 # --- Mechaniken der weiteren Spezialisierungen (alle optional)
 @export var hits := 1             ## Mehrfachtreffer: power und posture gelten je Treffer
-@export var extra_action := false ## Schnellzauber: du bist in diesem Zug noch einmal dran
+@export var extra_action := false ## Schnellzauber: auf der Zeitleiste bist du schneller wieder dran
 @export var frost := 0            ## Frost-Stapel (3 = Gegner eingefroren, Zug fällt aus)
 @export var bonus_frost := 0      ## Zusatzschaden je Frost (verbraucht Frost)
 @export var bonus_frost_posture := 0.0

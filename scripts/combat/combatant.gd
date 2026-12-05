@@ -17,11 +17,12 @@ var counter_ready := false   ## nach perfekter Parade: nächster Angriff stärke
 var momentum := 0            ## Stapel der Spezialisierung (Momentum, Ladung, Runen …): 0..5
 var stack_name := "Momentum" ## wie die Stapel heißen (Anzeige)
 var poison := 0              ## Runden
-var allies: Array[Dictionary] = []   ## Beschwörungen: {id, name, dmg, posture, guard, turns, color}
+var allies: Array[Dictionary] = []   ## Beschwörungen: {id, name, dmg, posture, guard, tempo, turns, time, color} – eigene Züge auf der Zeitleiste
 var ally_bonus := 0          ## Commander: Zusatzschaden aller Verbündeten
 var foresight := 0           ## Oracle: Runden, in denen Finten durchschaut sind
 var dmg_bonus := 0.0         ## Ausrüstung: +Anteil Schaden deiner Angriffszauber (0.1 = +10 %)
 var armor := 0.0             ## Ausrüstung: Anteil weniger Schaden, den du nimmst (0.1 = 10 %)
+var speed := 0.0             ## Ausrüstung: Anteil kürzere Wartezeit auf der Zeitleiste (0.1 = 10 % schneller dran)
 
 # Gegner
 var posture := 0.0           ## Haltung 0..100

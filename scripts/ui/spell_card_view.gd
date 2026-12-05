@@ -26,11 +26,16 @@ const ART_EMBLEM := {
 }
 const ART_SHADER := preload("res://shaders/card_art.gdshader")
 const SHINE_SHADER := preload("res://shaders/card_shine.gdshader")
+const FINISHER_SHADER := preload("res://shaders/card_finisher_frame.gdshader")
+const CRIMSON := Color(0.62, 0.06, 0.05)
+const FIN_GOLD := Color(1.0, 0.82, 0.4)
+const FIN_GLOW := 22.0   ## so weit reicht die Glut über den Kartenrand hinaus
 
 var card: SpellCard
 var affordable := true
 var interactive := false
 var always_clickable := false   ## für die Zauberwahl vor dem Kampf
+var home_scale := 1.0           ## Größe in der Hand (der Kampf zeigt die Hand etwas kleiner)
 
 var _body: Control
 var _shine: ShaderMaterial
@@ -38,6 +43,8 @@ var _hover := false
 var _body_tw: Tween
 var _move_tw: Tween
 var _shine_tw: Tween
+var _fin_mats: Array[ShaderMaterial] = []   ## Todesstoß: Glut hinter und Glanz auf dem Rahmen
+var _fin_announced := false
 
 
 static func create(c: SpellCard) -> SpellCardView:
@@ -53,6 +60,25 @@ func set_state(can_afford: bool, can_click: bool) -> void:
 	interactive = can_click
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND if (always_clickable or (affordable and interactive)) else CURSOR_ARROW
 	_apply_pose()
+	if not _fin_mats.is_empty():
+		var ready := affordable and interactive
+		for m in _fin_mats:
+			m.set_shader_parameter("intensity", 1.0 if ready else 0.4)
+		if ready and not _fin_announced:
+			_fin_announced = true
+			_announce()
+
+
+## Todesstoß wird spielbar: Karte springt kurz auf und leuchtet golden auf.
+func _announce() -> void:
+	var tw := create_tween()
+	tw.tween_interval(0.5)   # erst in der Hand ankommen lassen
+	tw.tween_callback(shine)
+	tw.tween_property(_body, "scale", Vector2(1.16, 1.16), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_body, "modulate", Color(1.7, 1.45, 1.1), 0.16)
+	tw.tween_property(_body, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(_body, "modulate", Color.WHITE, 0.45)
+	tw.tween_callback(_apply_pose)
 
 
 ## Karte gleitet an ihren Platz in der Hand.
@@ -63,7 +89,7 @@ func move_home(pos: Vector2, rot: float, delay := 0.0, duration := 0.3, bounce :
 	_move_tw.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK if bounce else Tween.TRANS_CUBIC)
 	_move_tw.tween_property(self, "position", pos, duration).set_delay(delay)
 	_move_tw.tween_property(self, "rotation", rot, duration).set_delay(delay)
-	_move_tw.tween_property(self, "scale", Vector2.ONE, duration).set_delay(delay)
+	_move_tw.tween_property(self, "scale", Vector2.ONE * home_scale, duration).set_delay(delay)
 	_move_tw.tween_property(self, "modulate:a", 1.0, duration * 0.6).set_delay(delay)
 
 
@@ -104,6 +130,8 @@ func _apply_pose() -> void:
 	if _body_tw:
 		_body_tw.kill()
 	var y := 0.0 if interactive else 12.0   # Hand "ruht", solange man nicht dran ist
+	if not _fin_mats.is_empty() and affordable and interactive:
+		y = -16.0   # Todesstoß bereit: ragt etwas aus der Hand heraus
 	var s := 1.0
 	var tint := Color.WHITE
 	if not affordable:
@@ -216,8 +244,12 @@ func _build(c: SpellCard) -> void:
 	card = c
 	var col := Schools.color(c.school)
 	var ult := CardEffects.is_ultimate(c)
+	var fin := c.kind == SpellCard.Kind.FINISHER
 	var rim := CardEffects.ENERGY.lightened(0.2) if ult else GOLD.lerp(col, 0.22)
 	var dark := Color(0.06, 0.05, 0.09).lerp(col, 0.1)
+	if fin:   # Todesstoß: Gold auf Blutrot
+		rim = FIN_GOLD
+		dark = Color(0.1, 0.02, 0.025)
 
 	size = Vector2(W, H)
 	pivot_offset = Vector2(W * 0.5, H)
@@ -232,21 +264,33 @@ func _build(c: SpellCard) -> void:
 	add_child(_body)
 
 	# Rahmen: dunkler Außenrand mit Schatten, Goldrand, feine Innenlinie
+	if fin:
+		_finisher_glow()
 	var outer := _box(Color(0.1, 0.07, 0.03), Color(0.1, 0.07, 0.03), 0, 15)
 	outer.shadow_color = Color(0, 0, 0, 0.5)
 	outer.shadow_size = 12
 	outer.shadow_offset = Vector2(0, 5)
+	if fin:
+		outer.bg_color = Color(0.16, 0.02, 0.01)
+		outer.shadow_color = Color(0.5, 0.04, 0.0, 0.55)
 	_panel(_body, Rect2(0, 0, W, H), outer)
 	var gold := _box(dark, rim, 5, 13)
 	gold.border_blend = false
 	_panel(_body, Rect2(2, 2, W - 4, H - 4), gold)
-	_panel(_body, Rect2(5, 5, W - 10, H - 10), _box(Color(0, 0, 0, 0), rim.lightened(0.45), 1, 10))
-	_panel(_body, Rect2(9, 9, W - 18, H - 18), _box(dark.lerp(col, 0.12), rim.darkened(0.45), 1, 7))
+	if fin:   # doppelter Rahmen: Gold, Blutrot, feines Gold
+		_panel(_body, Rect2(7, 7, W - 14, H - 14), _box(Color(0, 0, 0, 0), CRIMSON, 3, 9))
+		_panel(_body, Rect2(10, 10, W - 20, H - 20), _box(dark.lerp(CRIMSON, 0.12), FIN_GOLD.darkened(0.15), 1, 6))
+	else:
+		_panel(_body, Rect2(5, 5, W - 10, H - 10), _box(Color(0, 0, 0, 0), rim.lightened(0.45), 1, 10))
+		_panel(_body, Rect2(9, 9, W - 18, H - 18), _box(dark.lerp(col, 0.12), rim.darkened(0.45), 1, 7))
 
 	# Titelband in der Farbe des Aktionstyps: der Typ ist das Erste, was man sieht
 	var type := ActionTypes.of_card(c)
 	var tcol := ActionTypes.color(type)
-	_panel(_body, Rect2(13, 13, W - 26, 30), _box(tcol.darkened(0.6), tcol.darkened(0.1), 2, 6))
+	if fin:   # Titel auf Blutrot mit Goldkante
+		_panel(_body, Rect2(13, 13, W - 26, 30), _box(Color(0.32, 0.03, 0.02), FIN_GOLD, 2, 6))
+	else:
+		_panel(_body, Rect2(13, 13, W - 26, 30), _box(tcol.darkened(0.6), tcol.darkened(0.1), 2, 6))
 	var enemy_card := c.action_type >= 0
 	_text(_body, Rect2(31 if c.cost >= 0 else 16, 13, W - (47 if c.cost >= 0 else 32) - (16 if enemy_card else 0), 30), c.title, 15, Color(1.0, 0.96, 0.86), 4, true)
 
@@ -336,8 +380,8 @@ func _build(c: SpellCard) -> void:
 		medal.position = Vector2(W - 31, -7)
 		_body.add_child(medal)
 	tooltip_text = ActionTypes.card_tip(c)
-	if c.kind == SpellCard.Kind.FINISHER:   # Todesstoß leuchtet
-		rim = Color(1.0, 0.95, 0.6)
+	if fin:
+		_finisher_ornaments()
 
 	# Lichtstreifen
 	var shine_rect := ColorRect.new()
@@ -348,3 +392,49 @@ func _build(c: SpellCard) -> void:
 	_shine.shader = SHINE_SHADER
 	shine_rect.material = _shine
 	_body.add_child(shine_rect)
+
+
+# ---------------------------------------------------------------- Todesstoß-Rahmen
+
+## Lodernde Glut rund um die Karte (liegt hinter allem anderen).
+func _finisher_glow() -> void:
+	var r := ColorRect.new()
+	r.position = Vector2(-FIN_GLOW, -FIN_GLOW)
+	r.size = Vector2(W, H) + Vector2.ONE * FIN_GLOW * 2.0
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = FINISHER_SHADER
+	m.set_shader_parameter("rect_size", r.size)
+	m.set_shader_parameter("card_size", Vector2(W, H))
+	m.set_shader_parameter("mode", 0)
+	r.material = m
+	_body.add_child(r)
+	_fin_mats.append(m)
+
+
+## Eckzier aus Gold und Rubin, Lauflicht auf dem Goldrand, Edelstein über dem Titel.
+func _finisher_ornaments() -> void:
+	# oben links sitzt der Mana-Edelstein
+	for corner: Vector2 in [Vector2(W - 6, 6), Vector2(6, H - 6), Vector2(W - 6, H - 6)]:
+		_diamond(corner, 15.0, FIN_GOLD, Color(0.25, 0.03, 0.02))
+		_diamond(corner, 7.0, Color(0.95, 0.15, 0.08), Color(1.0, 0.6, 0.4))
+	_diamond(Vector2(W * 0.5, 13), 13.0, FIN_GOLD, Color(0.25, 0.03, 0.02))
+	_diamond(Vector2(W * 0.5, 13), 6.0, Color(0.95, 0.15, 0.08), Color(1.0, 0.6, 0.4))
+	var r := ColorRect.new()
+	r.size = Vector2(W, H)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = FINISHER_SHADER
+	m.set_shader_parameter("rect_size", r.size)
+	m.set_shader_parameter("card_size", Vector2(W, H))
+	m.set_shader_parameter("mode", 1)
+	r.material = m
+	_body.add_child(r)
+	_fin_mats.append(m)
+
+
+## Auf die Spitze gestellte Raute (Mitte bei center).
+func _diamond(center: Vector2, s: float, fill: Color, border: Color) -> void:
+	var p := _panel(_body, Rect2(center - Vector2(s, s) * 0.5, Vector2(s, s)), _box(fill, border, 1 if s < 10.0 else 2, 2))
+	p.pivot_offset = Vector2(s, s) * 0.5
+	p.rotation = PI * 0.25

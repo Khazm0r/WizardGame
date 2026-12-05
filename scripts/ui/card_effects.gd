@@ -58,7 +58,7 @@ static func effects(c: SpellCard) -> Array[Dictionary]:
 		out.append(_chip(&"blood", "−%d" % c.hp_cost, BLOOD, "Kostet %d Leben" % c.hp_cost))
 	# Wirkung
 	if c.posture > 0.0 and c.kind != K.FINISHER:
-		out.append(_chip(&"posture", str(roundi(c.posture * c.hits)), POSTURE, "Baut %d Haltung auf (volle Haltung = Gegner taumelt)" % roundi(c.posture * c.hits)))
+		out.append(_chip(&"posture", "+%d" % roundi(c.posture * c.hits), POSTURE, "Baut %d Haltung auf (volle Haltung = Gegner taumelt)" % roundi(c.posture * c.hits)))
 	if c.ignite:
 		out.append(_chip(&"burn", "3", Color(1.0, 0.5, 0.15), "Setzt 3 Züge in Brand"))
 	if c.frost > 0:
@@ -86,11 +86,11 @@ static func effects(c: SpellCard) -> Array[Dictionary]:
 	if c.foresight > 0:
 		out.append(_chip(&"eye", str(c.foresight), Schools.color(&"schicksal"), "%d Züge: Finten werden durchschaut" % c.foresight))
 	if c.stop_time:
-		out.append(_chip(&"time", "", Schools.color(&"zeit"), "Der Zug des Gegners fällt aus"))
+		out.append(_chip(&"time", "", Schools.color(&"zeit"), "Wirft den Gegner auf der Zeitleiste zurück"))
 	if c.rewind:
 		out.append(_chip(&"time", "", Schools.color(&"zeit"), "Heilt den Schaden aus dem letzten Gegnerzug"))
 	if c.extra_action:
-		out.append(_chip(&"again", "", Color(1.0, 0.86, 0.25), "Schnellzauber: du bist danach noch einmal dran"))
+		out.append(_chip(&"again", "", Color(1.0, 0.86, 0.25), "Schnellzauber: du bist auf der Zeitleiste bald wieder dran"))
 	if c.pierce or c.dispel:
 		out.append(_chip(&"pierce", "", Color(0.9, 0.9, 1.0), "Durchbricht die Deckung"))
 	if c.gamble:

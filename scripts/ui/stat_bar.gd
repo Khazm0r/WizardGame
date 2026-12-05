@@ -27,6 +27,9 @@ var _flash := 0.0:
 		queue_redraw()
 var _label: Label
 var _tw: Tween
+var _label_tw: Tween
+var _hover := false
+var _pinned := false
 
 
 func setup(max_v: float, value: float, color: Color, segs: int, font_size: int) -> void:
@@ -36,7 +39,13 @@ func setup(max_v: float, value: float, color: Color, segs: int, font_size: int) 
 	_target = value
 	_shown = value
 	_lag = value
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_PASS   # für das Einblenden der Zahlen beim Drüberfahren
+	mouse_entered.connect(func() -> void:
+		_hover = true
+		_show_label())
+	mouse_exited.connect(func() -> void:
+		_hover = false
+		_show_label())
 	set_process(false)
 	_label = Label.new()
 	_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -46,11 +55,27 @@ func setup(max_v: float, value: float, color: Color, segs: int, font_size: int) 
 	_label.add_theme_font_size_override("font_size", font_size)
 	_label.add_theme_constant_override("outline_size", 4 if font_size >= 15 else 2)
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.modulate.a = 0.0
 	add_child(_label)
 
 
-func set_value(value: float, text: String) -> void:
+func _show_label() -> void:
+	var a := 1.0 if (_hover or _pinned) else 0.0
+	if is_equal_approx(_label.modulate.a, a):
+		return
+	if _label_tw:
+		_label_tw.kill()
+	_label_tw = create_tween()
+	_label_tw.tween_property(_label, "modulate:a", a, 0.15)
+
+
+## pinned = Text immer zeigen (z. B. "Haltung gebrochen!"); sonst erscheinen die Zahlen
+## nur, solange die Maus über der Leiste ist.
+func set_value(value: float, text: String, pinned := false) -> void:
 	_label.text = text
+	_pinned = pinned
+	_show_label()
 	if is_equal_approx(value, _target):
 		return
 	var loss := value < _target

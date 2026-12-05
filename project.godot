@@ -19,11 +19,14 @@ config/icon="res://icon.svg"
 [autoload]
 
 SceneLoader="*res://loading_screen/scene_loader.gd"
+PauseMenu="*res://scripts/ui/pause_menu.gd"
 
 [display]
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [gui]
 

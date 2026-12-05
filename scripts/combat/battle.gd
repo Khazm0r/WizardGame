@@ -3,10 +3,11 @@ extends RefCounted
 ## Regeln des Duells – ohne Grafik, damit die Logik testbar bleibt.
 ##
 ## Prinzip: Lesen -> Antworten -> Brechen -> Todesstoß.
-## Ein Zug: start_round() (Gegner sagt seinen Zug an) -> player_act() ->
-## enemy_act() -> end_round(). Erst wirkt der Spieler, dann der Gegner.
-## Ist die Haltung des Gegners gebrochen, fällt sein Zug aus, und im
-## nächsten Zug taumelt er: der Spieler bekommt den Todesstoß.
+## Zeitleiste: jeder (du, deine Verbündeten, der Gegner) hat eine Zeit; wer die
+## kleinste hat, ist dran (next_actor()). Danach rückt seine Zeit um sein Tempo vor.
+## Du: player_act() · Verbündeter: ally_act() · Gegner: enemy_act() -> end_round()
+## -> start_round() (neue Ansage). Ist die Haltung des Gegners gebrochen, fällt
+## sein nächster Zug aus, er taumelt: du bekommst den Todesstoß.
 
 const I := EnemyLibrary.Intent
 const K := SpellCard.Kind
@@ -18,6 +19,8 @@ const ENERGY_PER_CARD := 20     ## jede gespielte Karte lädt Energie (Ultimate 
 const POSTURE_MAX := 100.0
 const POSTURE_DECAY := 10.0     ## pro Zug ohne Druck
 const POTION_HEAL := 35
+const POTION_TIME_STEP := 25   ## jeder weitere Trank im Kampf kostet so viel mehr Zeit (50, 75, 100 …)
+const MAX_POTIONS := 3          ## so viele Tränke passen später in einen Kampf (vorerst hat man 1)
 const BURN_TURNS := 3
 const BURN_DMG := 3
 const BURN_POSTURE := 1.5       ## brennende Gegner verlieren schneller Haltung
@@ -38,13 +41,15 @@ const CURSE_DMG := 2            ## Schaden je Fluch-Stapel am Zugende
 const CURSE_MAX := 4
 const WEAK_MULT := 0.7
 const MARK_POSTURE := 1.5
-const MAX_ALLIES := 3
+const MAX_ALLIES := 1   ## immer nur ein Gehilfe je Seite; ein neuer ersetzt den alten
+var _ally_uid := 0
 # Zeitleiste (Kampfsystem "Alternative 4"): wer die kleinste Zeit hat, ist dran.
 const TEMPO_FAST := 50          ## Schnelle Zauber: du bist bald wieder dran
 const TEMPO_NORMAL := 100
 const TEMPO_SLOW := 150         ## Starke Zauber schieben dich nach hinten
 const ENEMY_TEMPO := 95        ## der Gegner braucht immer gleich lang
 const TIME_PUSH := 100          ## Zeitstoß / Einfrieren: der Gegner rutscht einen Zug nach hinten
+const ALLY_TEMPO := 95          ## Verbündete ohne eigenes Tempo (SpellLibrary.ALLIES "tempo")
 
 var player: Combatant
 var enemy: Combatant
@@ -65,8 +70,6 @@ var _defense := -1          ## K.PARRY / K.SHIELD in diesem Zug
 var _interrupted := false
 var _pressure := false      ## wurde in diesem Zug Haltung aufgebaut?
 var _broke_now := false
-var _extra_used := false    ## Schnellzauber in diesem Zug schon genutzt
-var _skip := ""             ## "frozen" / "time": Gegnerzug fällt aus
 var _last_taken := 0        ## Schaden aus dem letzten Gegnerzug (Zeitumkehr)
 var _last_attack := 0       ## Schaden deines letzten Angriffs (Echo)
 # Vorbereitungen des Spielers (Setup-/Buff-Zauber, Werte kommen als Karten-Meta aus SpellLibrary)
@@ -76,10 +79,11 @@ var mana_regen := 0         ## Züge mit +1 Mana zu Zugbeginn
 var regen := 0              ## Heilung am Zugende …
 var regen_turns := 0        ## … für so viele Züge
 var round_mana_gain := 0    ## so viel Mana kam zu Beginn dieses Zuges dazu (Anzeige)
-# Zeitleiste (nur wenn timeline = true; sonst klassischer Ablauf, unverändert)
-var timeline := false
+# Zeitleiste: wer die kleinste Zeit hat, ist dran (Verbündete tragen ihre Zeit in a["time"])
 var time_player := 0        ## wann du wieder dran bist
 var time_enemy := 50        ## wann der Gegner wieder dran ist (startet einen halben Zug später)
+var enemy_delayed := false  ## Gegner wurde zurückgeworfen (Zeitstoß/Einfrieren) und war seitdem nicht dran
+var potions_used := 0       ## Tränke in diesem Kampf (jeder weitere kostet mehr Zeit)
 
 
 func _init(p: Combatant, def: Dictionary, rng_seed := 0) -> void:
@@ -176,8 +180,6 @@ func start_round() -> void:
 	_interrupted = false
 	_pressure = false
 	_broke_now = false
-	_extra_used = false
-	_skip = ""
 	round_mana_gain = mana_next + (1 if mana_regen > 0 else 0)
 	if round_mana_gain > 0:
 		player.mana = mini(player.mana + round_mana_gain, MAX_MANA)
@@ -202,6 +204,8 @@ func _pick_move() -> Dictionary:
 			continue
 		if enemy.silence > 0 and m["intent"] in [I.SETUP, I.SPECIAL]:
 			continue
+		if int(m.get("phase", 1)) > phase():   # Zug gibt es erst in Phase 2
+			continue
 		pool.append(m)
 		total += m["weight"]
 	var roll := rng.randf() * total
@@ -221,13 +225,12 @@ func _pick_move() -> Dictionary:
 
 # ---------------------------------------------------------------- 2 · Antwort
 
-## card == null bedeutet: Trank trinken.
-## res["again"] == true: Schnellzauber, der Spieler ist noch einmal dran
-## (dann kein enemy_act dazwischen, sondern noch ein player_act).
+## card == null bedeutet: Trank trinken. Danach rückt deine Zeit auf der Zeitleiste
+## um das Tempo des Zaubers vor (schnelle Zauber holen dich früher zurück).
 func player_act(card: SpellCard) -> Dictionary:
 	var res := {"card": card, "dmg": 0, "heal": 0, "exploded": false, "interrupted": false,
 		"countered": false, "guarded": false, "momentum_spent": 0, "broke": false, "killed": false,
-		"again": false, "self_dmg": 0, "frozen": false, "shattered": 0, "cursed_out": 0,
+		"self_dmg": 0, "frozen": false, "shattered": 0, "cursed_out": 0,
 		"mana_spent": 0, "gamble": "", "pierced": false, "summoned": "", "rally": [],
 		"time_stop": false, "pushed": 0, "read": false, "applied": PackedStringArray(), "empowered": 0,
 		"ultimate": false}
@@ -236,6 +239,8 @@ func player_act(card: SpellCard) -> Dictionary:
 		player.hp += heal
 		player.potions -= 1
 		res["heal"] = heal
+		time_player += potion_tempo()
+		potions_used += 1
 		return res
 	player.mana = clampi(player.mana - card.cost + card.mana_gain, 0, MAX_MANA)
 	if card == ultimate:
@@ -269,14 +274,11 @@ func player_act(card: SpellCard) -> Dictionary:
 			if card.ally_buff > 0:
 				player.ally_bonus += card.ally_buff
 			if card.rally:
-				res["rally"] = _allies_attack(false)
+				res["rally"] = _allies_attack()
 			if card.foresight > 0:
 				player.foresight = maxi(player.foresight, card.foresight)
 			if card.stop_time and not enemy.staggered:
-				if timeline:
-					res["pushed"] = _push_enemy()
-				else:
-					_skip = "time"
+				res["pushed"] = _push_enemy()
 				res["time_stop"] = true
 			if card.ignite:
 				enemy.burn = BURN_TURNS
@@ -363,19 +365,12 @@ func player_act(card: SpellCard) -> Dictionary:
 			if card.ignite:
 				enemy.burn = BURN_TURNS
 			if card.rally:   # Ultimates der Invoker: alle Verbündeten schlagen mit zu
-				res["rally"] = _allies_attack(false)
+				res["rally"] = _allies_attack()
 			if card.stop_time and not enemy.staggered and not enemy.is_dead():
-				if timeline:
-					res["pushed"] = _push_enemy()
-				else:
-					_skip = "time"
+				res["pushed"] = _push_enemy()
 				res["time_stop"] = true
 			_apply_effects(card, res)
-	if timeline:   # kein "noch einmal dran" – Schnelligkeit regelt die Zeitleiste
-		time_player += tempo(card)
-	elif card.extra_action and not _extra_used and not enemy.is_dead():
-		_extra_used = true
-		res["again"] = true
+	time_player += player_tempo(card)   # Schnelligkeit regelt, wann du wieder dran bist
 	res["killed"] = enemy.is_dead()
 	return res
 
@@ -383,15 +378,29 @@ func player_act(card: SpellCard) -> Dictionary:
 # ---------------------------------------------------------------- Zeitleiste
 
 ## Wie lange dich dieser Zauber kostet, bis du wieder dran bist (null = Trank).
-## Schnell: Schnellzauber und Unterbrechen · Langsam: 3+ Mana und Todesstoß · sonst normal.
+## Schnell: Trank, Schnellzauber und Unterbrechen · Langsam: 3+ Mana und Todesstoß · sonst normal.
 static func tempo(card: SpellCard) -> int:
 	if card == null:
-		return TEMPO_NORMAL
+		return TEMPO_FAST
 	if card.extra_action or card.kind == K.INTERRUPT:
 		return TEMPO_FAST
 	if card.cost >= 3 or card.kind == K.FINISHER:
 		return TEMPO_SLOW
 	return TEMPO_NORMAL
+
+
+## Deine Wartezeit mit Ausrüstung: Geschwindigkeit kürzt jeden Zug (10 % -> 100 wird 90).
+func player_tempo(card: SpellCard) -> int:
+	return _speed_up(tempo(card))
+
+
+## Zeit für den nächsten Trank: schnell, aber jeder weitere dauert länger (50, 75, 100 …).
+func potion_tempo() -> int:
+	return _speed_up(TEMPO_FAST + POTION_TIME_STEP * potions_used)
+
+
+func _speed_up(t: int) -> int:
+	return maxi(1, roundi(t * (1.0 - player.speed)))
 
 
 static func tempo_name(card: SpellCard) -> String:
@@ -401,40 +410,120 @@ static func tempo_name(card: SpellCard) -> String:
 	return "Normal"
 
 
-## Bist du als Nächstes dran? (Gleichstand: du zuerst)
+## Wer ist als Nächstes dran? {"kind": &"player" | &"ally" | &"enemy", "time": int, "ally": Dictionary}
+## Gleichstand: du zuerst, dann deine Verbündeten (in Beschwörungsreihenfolge), dann der Gegner.
+func next_actor() -> Dictionary:
+	var best := {"kind": &"player", "time": time_player}
+	for a in player.allies:
+		if a["time"] < best["time"]:
+			best = {"kind": &"ally", "time": a["time"], "ally": a}
+	if time_enemy < best["time"]:
+		best = {"kind": &"enemy", "time": time_enemy}
+	return best
+
+
+## Bist du als Nächstes dran?
 func player_turn_next() -> bool:
-	return time_player <= time_enemy
+	return next_actor()["kind"] == &"player"
+
+
+## Wie lange ein Verbündeter bis zu seinem nächsten Zug braucht.
+static func ally_tempo(a: Dictionary) -> int:
+	return a.get("tempo", ALLY_TEMPO)
 
 
 func _push_enemy() -> int:
 	time_enemy += TIME_PUSH
+	enemy_delayed = true
 	return TIME_PUSH
 
 
-## Die nächsten n Züge als Liste {"player": bool, "pushed": bool}.
+## Die nächsten n Züge (Zugreihenfolge für die Anzeige). Jeder Eintrag:
+## {"kind": &"player"/&"ally"/&"enemy", "player": bool, "av": Zeit bis zu diesem Zug,
+##  "pushed": Gegner wurde zurückgeworfen, "land": hier landest du nach der Vorschau-Karte,
+##  "acting": du wirkst gerade (Vorschau), "id"/"name"/"color"/"turns": Verbündeter}
 ## Mit card: so sähe es aus, wenn du jetzt diesen Zauber wirkst (Vorschau beim Überfahren).
-## Danach wird für dich "normal" angenommen.
-func turn_order(n: int, card: SpellCard = null, with_card := false) -> Array:
+## Danach wird für dich "normal" angenommen. from_time: Wartezeiten ab diesem Zeitpunkt.
+func turn_order(n: int, card: SpellCard = null, with_card := false, from_time := -1) -> Array:
 	var tp := time_player
 	var te := time_enemy
-	var pushed := false
+	var pushed := enemy_delayed
+	var sims: Array = []   # Verbündete: {"a", "time", "turns"}
+	for a in player.allies:
+		sims.append({"a": a, "time": int(a["time"]), "turns": int(a["turns"])})
 	var list: Array = []
+	var now := tp
 	if with_card:
-		list.append({"player": true, "pushed": false})
-		tp += tempo(card)
-		if card and not enemy.staggered and (card.stop_time
-				or (card.frost > 0 and enemy.frost + card.frost >= FROST_MAX)):
-			te += TIME_PUSH
-			pushed = true
+		list.append({"kind": &"player", "player": true, "av": 0, "pushed": false, "land": false, "acting": true})
+		tp += player_tempo(card) if card != null else potion_tempo()
+		if card:
+			var extend: int = card.get_meta(&"ally_extend", 0)
+			for s: Dictionary in sims:
+				s["turns"] += extend
+			if card.summon:
+				_sim_summon(sims, card.summon, now)
+			if not enemy.staggered and (card.stop_time
+					or (card.frost > 0 and enemy.frost + card.frost >= FROST_MAX)):
+				te += TIME_PUSH
+				pushed = true
+	elif from_time >= 0:   # Wartezeiten ab diesem Zeitpunkt (Anzeige während eines Zuges)
+		now = from_time
+	else:
+		now = mini(tp, te)
+		for s: Dictionary in sims:
+			now = mini(now, s["time"])
+	var landed := not with_card
 	while list.size() < n:
-		if tp <= te:
-			list.append({"player": true, "pushed": false})
-			tp += TEMPO_NORMAL
-		else:
-			list.append({"player": false, "pushed": pushed})
+		var t := tp
+		var pick := -1        # -1 du, >= 0 Verbündeter, -2 Gegner
+		for i in sims.size():
+			if sims[i]["time"] < t:
+				t = sims[i]["time"]
+				pick = i
+		if te < t:
+			t = te
+			pick = -2
+		var e := {"av": t - now, "pushed": false, "land": false, "acting": false}
+		if pick == -1:
+			e["kind"] = &"player"
+			e["player"] = true
+			e["land"] = not landed
+			landed = true
+			tp += _speed_up(TEMPO_NORMAL)
+		elif pick == -2:
+			e["kind"] = &"enemy"
+			e["player"] = false
+			e["pushed"] = pushed
+			e["staggered"] = enemy.staggered and not list.any(func(x: Dictionary) -> bool: return x["kind"] == &"enemy")
 			pushed = false
 			te += ENEMY_TEMPO
+		else:
+			var s: Dictionary = sims[pick]
+			var a: Dictionary = s["a"]
+			e["kind"] = &"ally"
+			e["player"] = false
+			e["id"] = a["id"]
+			e["name"] = a["name"]
+			e["color"] = a["color"]
+			e["turns"] = s["turns"]
+			e["new"] = s.get("new", false)
+			s["new"] = false
+			s["time"] += ally_tempo(a)
+			s["turns"] -= 1
+			if s["turns"] <= 0:
+				sims.remove_at(pick)
+		list.append(e)
 	return list
+
+
+## Vorschau: wie eine Beschwörung die Zugreihenfolge ändern würde.
+func _sim_summon(sims: Array, id: StringName, now: int) -> void:
+	var def: Dictionary = SpellLibrary.ALLIES[id]
+	while sims.size() >= MAX_ALLIES:
+		sims.remove_at(0)
+	var a := def.duplicate()
+	a["id"] = id
+	sims.append({"a": a, "time": now + ally_tempo(a), "turns": int(def["turns"]), "new": true})
 
 
 ## Vorbereitungen aus der Karte (Meta-Werte, siehe SpellLibrary.make_card):
@@ -485,10 +574,7 @@ func _apply_effects(card: SpellCard, res: Dictionary) -> void:
 		if enemy.frost >= FROST_MAX:
 			enemy.frost = 0
 			if not enemy.staggered and not enemy.is_dead():
-				if timeline:
-					res["pushed"] = _push_enemy()
-				else:
-					_skip = "frozen"
+				res["pushed"] = _push_enemy()
 				res["frozen"] = true
 		else:
 			applied.append("Frost %d" % enemy.frost)
@@ -508,45 +594,69 @@ func _read_correct(card: SpellCard) -> bool:
 	return false
 
 
-## Ruft einen Verbündeten. Gibt es ihn schon, bleibt er länger.
+## Ruft einen Gehilfen. Es gibt immer nur einen (MAX_ALLIES): eine neue Beschwörung –
+## gleiches oder anderes Wesen – ersetzt den aktuellen Gehilfen.
+## Der Neue bekommt einen eigenen Platz auf der Zeitleiste (ab jetzt + sein Tempo).
 func _summon(id: StringName) -> String:
 	var def: Dictionary = SpellLibrary.ALLIES[id]
-	for a in player.allies:
-		if a["id"] == id:
-			a["turns"] = def["turns"]
-			return def["name"]
-	if player.allies.size() >= MAX_ALLIES:
+	while player.allies.size() >= MAX_ALLIES:
 		player.allies.pop_front()
 	var ally := def.duplicate()
 	ally["id"] = id
+	_ally_uid += 1
+	ally["uid"] = _ally_uid   # jede Beschwörung ist ein neuer Gehilfe
+	ally["time"] = time_player + ally_tempo(ally)
 	player.allies.append(ally)
 	return def["name"]
 
 
-## Alle Verbündeten greifen an. tick: danach läuft ihre Zeit ab (Zugende).
-func _allies_attack(tick: bool) -> Array:
+## Ein Verbündeter ist auf der Zeitleiste dran: er greift an (Schutz-Verbündete halten
+## nur Wache), zählt einen seiner Züge ab und verschwindet, wenn keiner mehr übrig ist.
+func ally_act(a: Dictionary) -> Dictionary:
+	var res := {"id": a["id"], "uid": a["uid"], "name": a["name"], "color": a["color"], "dmg": 0, "broke": false,
+		"attacked": false, "guard": a.get("guard", 0.0), "expired": false, "killed": false,
+		"turns": 0}
+	var hit := _ally_hit(a)
+	if not hit.is_empty():
+		res["dmg"] = hit["dmg"]
+		res["broke"] = hit["broke"]
+		res["attacked"] = true
+	a["turns"] -= 1
+	a["time"] += ally_tempo(a)
+	res["turns"] = a["turns"]
+	if a["turns"] <= 0:
+		player.allies.assign(player.allies.filter(func(x: Dictionary) -> bool: return not is_same(x, a)))
+		res["expired"] = true
+	res["killed"] = enemy.is_dead()
+	return res
+
+
+## Ein Treffer eines Verbündeten ({} = er greift nicht an).
+func _ally_hit(a: Dictionary) -> Dictionary:
+	var dmg := float(a["dmg"] + (player.ally_bonus if a["dmg"] > 0 else 0))
+	var post: float = a["posture"]
+	if (dmg <= 0.0 and post <= 0.0) or enemy.is_dead():
+		return {}
+	if intent.get("intent", -1) == I.GUARD and not _interrupted:
+		dmg *= 1.0 - GUARD_BLOCK
+		post *= GUARD_POSTURE
+	if enemy.burn > 0:
+		post *= BURN_POSTURE
+	if enemy.mark > 0:
+		post *= MARK_POSTURE
+	enemy.hp = maxi(enemy.hp - roundi(dmg), 0)
+	var broke := _add_posture(post)
+	return {"id": a["id"], "uid": a["uid"], "name": a["name"], "dmg": roundi(dmg), "color": a["color"], "broke": broke}
+
+
+## Alle Verbündeten greifen sofort zusätzlich an (Rally: Angriffsbefehl, Ultimates).
+## Ihre eigenen Züge auf der Zeitleiste bleiben davon unberührt.
+func _allies_attack() -> Array:
 	var hits: Array = []
 	for a in player.allies:
-		var dmg := float(a["dmg"] + (player.ally_bonus if a["dmg"] > 0 else 0))
-		var post: float = a["posture"]
-		if dmg <= 0.0 and post <= 0.0:
-			continue
-		if intent.get("intent", -1) == I.GUARD and not _interrupted:
-			dmg *= 1.0 - GUARD_BLOCK
-			post *= GUARD_POSTURE
-		if enemy.burn > 0:
-			post *= BURN_POSTURE
-		if enemy.mark > 0:
-			post *= MARK_POSTURE
-		if enemy.is_dead():
-			break
-		enemy.hp = maxi(enemy.hp - roundi(dmg), 0)
-		var broke := _add_posture(post)
-		hits.append({"id": a["id"], "name": a["name"], "dmg": roundi(dmg), "color": a["color"], "broke": broke})
-	if tick:
-		for a in player.allies:
-			a["turns"] -= 1
-		player.allies.assign(player.allies.filter(func(a: Dictionary) -> bool: return a["turns"] > 0))
+		var hit := _ally_hit(a)
+		if not hit.is_empty():
+			hits.append(hit)
 	return hits
 
 
@@ -579,18 +689,15 @@ func _add_posture(amount: float) -> bool:
 func enemy_act() -> Dictionary:
 	var res := {"move": intent, "skipped": "", "dmg": 0, "heal": 0, "defense": _defense,
 		"perfect": false, "setup": false, "poisoned": false, "broke": false, "killed": false,
-		"reflected": 0, "absorbed": 0, "enemy_killed": false}
+		"reflected": 0, "absorbed": 0, "enemy_killed": false, "leech": 0}
 	_last_taken = 0
-	if timeline:
-		time_enemy += ENEMY_TEMPO
+	time_enemy += ENEMY_TEMPO
+	enemy_delayed = false
 	if enemy.staggered:
 		res["skipped"] = "stagger"
 		return res
 	if _interrupted:
 		res["skipped"] = "interrupt"
-		return res
-	if _skip != "":
-		res["skipped"] = _skip
 		return res
 	var move := intent
 	if move["intent"] == I.FEINT:
@@ -651,6 +758,15 @@ func enemy_act() -> Dictionary:
 		if phase() == 2 and dmg > 0:
 			player.poison = POISON_TURNS
 			res["poisoned"] = true
+		# Giftige Züge (Puglins): vergiften bei jedem Treffer, der Schaden macht
+		if int(move.get("poison", 0)) > 0 and dmg > 0:
+			player.poison = maxi(player.poison, int(move["poison"]))
+			res["poisoned"] = true
+		# Lebensraub (Imps): heilt sich um einen Anteil des angerichteten Schadens
+		if move.get("leech", 0.0) > 0.0 and dmg > 0 and not enemy.is_dead():
+			var back_hp := mini(roundi(dmg * float(move["leech"])), enemy.max_hp - enemy.hp)
+			enemy.hp += back_hp
+			res["leech"] = back_hp
 	res["killed"] = player.is_dead()
 	return res
 
@@ -659,7 +775,7 @@ func enemy_act() -> Dictionary:
 
 func end_round() -> Dictionary:
 	var res := {"trap_dmg": 0, "burn_dmg": 0, "poison_dmg": 0, "broke": false, "recovered": false,
-		"curse_dmg": 0, "ally_hits": [], "trap_name": trap_name, "regen": 0}
+		"curse_dmg": 0, "trap_name": trap_name, "regen": 0}
 	if trap_timer > 0:
 		trap_timer -= 1
 		if trap_timer == 0:
@@ -674,11 +790,6 @@ func end_round() -> Dictionary:
 		var cd := CURSE_DMG * enemy.curse
 		enemy.hp = maxi(enemy.hp - cd, 0)
 		res["curse_dmg"] = cd
-	if not player.allies.is_empty() and not enemy.is_dead():
-		res["ally_hits"] = _allies_attack(true)
-		for h: Dictionary in res["ally_hits"]:
-			if h["broke"]:
-				res["broke"] = true
 	for key in ["weak", "silence", "mark"]:
 		if enemy.get(key) > 0:
 			enemy.set(key, enemy.get(key) - 1)
@@ -767,7 +878,7 @@ func intent_view() -> Dictionary:
 					parts.append("%s (%d)" % [m["name"], move_damage(m)])
 				line = " oder ".join(parts)
 		I.STAGGER:
-			line = "Ihr Zug fällt aus"
+			line = "Sein Zug fällt aus" if enemy_def.get("male", false) else "Ihr Zug fällt aus"
 			hint = "Jetzt den Todesstoß setzen!"
 		I.SETUP, I.GUARD:
 			pass
@@ -837,7 +948,7 @@ func _score(c: SpellCard) -> float:
 		score += c.power * 0.25
 	if c.pierce and intent["intent"] == I.GUARD:
 		score += c.power * 0.5
-	if c.extra_action and not _extra_used:
+	if c.extra_action:
 		score += 8.0
 	if c.has_meta(&"empower"):
 		score += c.get_meta(&"empower") * 0.8 if empower == 0 else -12.0
@@ -910,7 +1021,7 @@ func suggest() -> SpellCard:
 	if player.potions > 0 and player.hp <= 40 and incoming < player.hp and kind != I.HEAVY:
 		return null
 	var pick: SpellCard = null
-	if timeline and _defense != -1:   # Abwehr steht schon bis zum Gegnerzug
+	if _defense != -1:   # Abwehr steht schon bis zum Gegnerzug
 		kind = -1
 	match kind:
 		I.QUICK:

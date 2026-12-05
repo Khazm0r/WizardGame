@@ -101,7 +101,10 @@ func height_at(x: float, z: float) -> float:
 	hills *= 1.0 - 0.9 * _path_mask(p, 7.0)  # der Weg verläuft durch ein Tal
 	var mound := 1.6 * exp(-p.distance_squared_to(landmark_pos) / 50.0)
 	var bumps := patch.get_noise_2d(x, z) * 0.12 * smoothstep(arena_radius, arena_radius + 4.0, r)
-	return hills + mound + bumps
+	# Der Erdplatz bleibt exakt eben (Höhe 0), sonst schneidet z. B. der Hügel des
+	# alten Baums in den flach aufgelegten Zauberkreis.
+	var flat := smoothstep(arena_radius + 0.2, arena_radius + 3.5, r)
+	return (hills + mound + bumps) * flat
 
 
 func _dirt_at(p: Vector2) -> float:

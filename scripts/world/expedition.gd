@@ -1,20 +1,21 @@
 class_name Expedition
-## Ausflug in die Kampfwelt: 3 Wächter, danach der Boss.
+## Ausflug in eine Kampfwelt: 3 Wächter, danach der Boss.
+## Es gibt mehrere Gebiete (LEVELS); das Shard-Tor im Hub bestimmt, in welches man reist.
 ## Merkt sich zwischen den Szenenwechseln (Welt <-> Kampf), was schon besiegt ist,
 ## welche Klasse/Zauber gewählt wurden und wo die Spielfigur stand.
 ## Alles statisch, damit es einen Szenenwechsel überlebt.
 
-const WORLD_SCENE := "res://scenes/expedition.tscn"
 const BATTLE_SCENE := "res://scenes/main.tscn"
 const HUB_SCENE := "res://hub/scenes/hub.tscn"
-const BOSS := 3   ## Index des Bosses in ENEMIES
+const BOSS := 3   ## Index des Bosses in ENEMIES (jedes Gebiet: 3 Wächter + Boss)
 
+## Gebiet 0 – Wald der Lebenshexe.
 ## Wie weit die Gegner am Weg von der Arena entfernt stehen (Boss steht in der Arena).
 ## Man kommt vom Waldende (along 52) und trifft sie in dieser Reihenfolge, leicht -> schwer.
-## look = Aussehen der Figur (ModularCharacter), size = Größe.
-## hp und dmg (Faktor auf den Schaden der Lebenshexe-Züge) steigen von Gegner zu Gegner:
+## look = Aussehen der Figur (ModularCharacter; "model" = fertiges Modell statt der Teile), size = Größe.
+## hp und dmg (Faktor auf den Schaden der Züge) steigen von Gegner zu Gegner:
 ## der erste Wächter ist ein Aufwärmkampf, der Boss der schwerste.
-const ENEMIES := [
+const ENEMIES_WALD := [
 	{"name": "Dornenwicht", "hp": 45, "dmg": 0.5, "along": 40.0,
 		"moves": [&"dornenstich", &"rankenhieb", &"rindenschild"],
 		"look": {"body": "Male", "outfit": "Peasant", "hair": "Hair_Buzzed"}, "size": 0.95},
@@ -29,6 +30,45 @@ const ENEMIES := [
 		"look": {"body": "Female", "outfit": "Peasant", "hair": "Hair_Buns"}, "size": 1.3},
 ]
 
+## Gebiet 1 – Urwald der vier Lichtungen: Monster aus dem Bestiary-Paket (Puglin, Imp).
+## Wo sie stehen, bestimmt die Welt selbst (JungleArena.foe_spot). "portrait" = Bild im Kampf.
+## "model" = Monster-Modell, "skin" = Farbvariante der Textur (1–3).
+const MONSTER_DIR := "res://Game/Bestiary - Dungeon Monsters Kit[Standard]/Bestiary - Dungeon Monsters Kit[Standard]/Exports/GLB (Godot-Unreal)/"
+## "base" = Grunddaten in EnemyLibrary (Züge, Schule); "moves" = welche Züge davon (leer = alle).
+## Puglins sind von Natur aus klein (0,93 m), darum die größeren "size"-Werte.
+const ENEMIES_URWALD := [
+	# flink und einfach: Hauer, Knüppel, Giftpfeil und eine Fallgrube
+	{"name": "Puglin-Späher", "id": &"puglin_spaeher", "hp": 60, "dmg": 0.7, "base": &"puglin",
+		"moves": [&"hauerstoss", &"knueppelhieb", &"giftpfeil", &"fallgrube", &"borstenfell"],
+		"portrait": &"puglin_spaeher",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "None", "model": MONSTER_DIR + "Puglin.glb", "skin": 1}, "size": 1.3},
+	# Brandstifter: Funkenregen und die Schwefelbombe (Lunte legen -> Explosion)
+	{"name": "Imp-Zündler", "id": &"imp_zuendler", "hp": 75, "dmg": 0.7, "base": &"imp",
+		"moves": [&"krallenhieb", &"stachelkeule", &"funkenregen", &"schwefelbombe", &"rauchschleier"],
+		"portrait": &"imp_zuendler",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "None", "model": MONSTER_DIR + "Imp.glb", "skin": 1}, "size": 1.0},
+	# Schamane: heilt sich, ruft die Ahnen, vergiftet
+	{"name": "Puglin-Schamane", "id": &"puglin_schamane", "hp": 95, "dmg": 0.85, "base": &"puglin",
+		"moves": [&"knueppelhieb", &"giftpfeil", &"schaedelspalter", &"kraeutersud", &"geisterruf", &"borstenfell", &"stampfen"],
+		"portrait": &"puglin_schamane",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "None", "model": MONSTER_DIR + "Puglin.glb", "skin": 2}, "size": 1.6},
+	# Boss: alle Züge der Imps, in Phase 2 dazu die Höllenpforte
+	{"name": "Imp-Fürst", "id": &"imp_fuerst", "hp": 135, "dmg": 0.88, "base": &"imp", "moves": [], "boss": true,
+		"portrait": &"imp_fuerst",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "None", "model": MONSTER_DIR + "Imp.glb", "skin": 3}, "size": 1.5},
+]
+
+## Die Gebiete. "world" = Szene zum Herumlaufen, "enemies" = Gegnerliste.
+const LEVELS := [
+	{"name": "Wald der Lebenshexe", "world": "res://scenes/expedition.tscn", "enemies": ENEMIES_WALD},
+	{"name": "Urwald der vier Lichtungen", "world": "res://scenes/expedition_jungle.tscn", "enemies": ENEMIES_URWALD},
+]
+
+static var level := 0                     ## aktuelles Gebiet (Index in LEVELS)
+## Gegner und Welt-Szene des aktuellen Gebiets (bei start() gesetzt; Name wie früher die Konstanten)
+static var ENEMIES: Array = ENEMIES_WALD
+static var WORLD_SCENE: String = LEVELS[0]["world"]
+
 static var active := false
 static var defeated: Array[bool] = [false, false, false, false]
 static var current := -1                  ## gegen wen gerade gekämpft wird
@@ -38,7 +78,10 @@ static var return_pos := Vector3.INF      ## hier steht man nach dem Kampf wiede
 static var return_yaw := 0.0
 
 
-static func start() -> void:
+## Neue Runde im Gebiet lvl (-1 = im aktuellen Gebiet bleiben).
+static func start(lvl := -1) -> void:
+	if lvl >= 0:
+		set_level(lvl)
 	active = true
 	defeated = [false, false, false, false]
 	current = -1
@@ -46,6 +89,15 @@ static func start() -> void:
 	loadout = []
 	return_pos = Vector3.INF
 
+
+static func set_level(lvl: int) -> void:
+	level = clampi(lvl, 0, LEVELS.size() - 1)
+	ENEMIES = LEVELS[level]["enemies"]
+	WORLD_SCENE = LEVELS[level]["world"]
+
+
+static func level_name() -> String:
+	return LEVELS[level]["name"]
 
 static func reset() -> void:
 	active = false
@@ -76,12 +128,17 @@ static func is_boss(i: int) -> bool:
 ## nur die gewählten Züge, Schaden und Heilung mit "dmg" verkleinert.
 static func enemy_def(i: int) -> Dictionary:
 	var info: Dictionary = ENEMIES[i]
-	var def: Dictionary = EnemyLibrary.LEBENSHEXE.duplicate()
+	# Grunddaten je Gegner: ohne "base" (Wald) die Lebenshexe, im Urwald Puglin oder Imp
+	var base: Dictionary = EnemyLibrary.base(info.get("base", &"lebenshexe"))
+	var def: Dictionary = base.duplicate()
 	def["name"] = info["name"]
 	def["hp"] = info["hp"]
+	for key: String in ["portrait", "school"]:
+		if info.has(key):
+			def[key] = info[key]
 	var wanted: Array = info["moves"]
 	var moves: Array = []
-	for m: Dictionary in EnemyLibrary.LEBENSHEXE["moves"]:
+	for m: Dictionary in base["moves"]:
 		if wanted.is_empty() or m["id"] in wanted:
 			moves.append(_scaled(m, info["dmg"]))
 	def["moves"] = moves

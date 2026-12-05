@@ -36,6 +36,68 @@ const LEBENSHEXE := {
 	],
 }
 
+## ---------------------------------------------------------------- Urwald der vier Lichtungen
+## Zusätzliche Felder der Urwald-Züge:
+##   "poison": n  – ein Treffer, der Schaden macht, vergiftet dich n Runden lang
+##   "leech": f   – der Gegner heilt sich um den Anteil f des angerichteten Schadens
+##   "phase": 2   – den Zug gibt es erst in Phase 2 (unter 50 % Leben)
+## "male": true – Anrede in den Meldungen ("sein Zug", "Der … ist besiegt").
+
+## Puglins: wild und körperlich – Hauer, Knüppel, Gift und Fallen.
+const PUGLIN := {
+	"name": "Puglin", "portrait": &"puglin_spaeher", "school": &"wildnis", "hp": 100, "male": true,
+	"moves": [
+		{"id": &"hauerstoss", "art": &"ausfall", "name": "Hauerstoß", "intent": Intent.QUICK, "dmg": 8, "weight": 3.0},
+		{"id": &"knueppelhieb", "art": &"klingenhieb", "name": "Knüppelhieb", "intent": Intent.NORMAL, "dmg": 14, "weight": 3.0},
+		{"id": &"giftpfeil", "art": &"dornenstich", "name": "Giftpfeil", "intent": Intent.QUICK, "dmg": 6, "poison": 3,
+			"hint": "vergiftet bei Treffer – Parade wehrt ihn ganz ab", "weight": 2.5},
+		{"id": &"schaedelspalter", "art": &"meisterhieb", "name": "Schädelspalter", "intent": Intent.HEAVY, "dmg": 25, "weight": 2.0},
+		{"id": &"fallgrube", "art": &"wildwuchs", "name": "Fallgrube", "intent": Intent.SETUP, "weight": 2.0,
+			"then": {"id": &"fangeisen", "art": &"wurzelzorn", "name": "Fangeisen schnappt zu",
+				"intent": Intent.HEAVY, "dmg": 34, "poison": 2}},
+		{"id": &"borstenfell", "art": &"rindenschild", "name": "Borstenfell", "intent": Intent.GUARD, "weight": 2.0},
+		{"id": &"stampfen", "art": &"klingenwirbel", "name": "Wildes Stampfen", "intent": Intent.SPECIAL,
+			"dmg": 7, "hits": 3, "hint": "3 Treffer – Parade hält nur den ersten auf", "weight": 1.5},
+		{"id": &"kraeutersud", "art": &"bluetensegen", "name": "Kräutersud", "intent": Intent.SPECIAL, "heal": 15,
+			"hint": "heilt sich – jetzt Druck machen", "weight": 1.2},
+		{"id": &"geisterruf", "art": &"wildwuchs", "name": "Geisterruf", "intent": Intent.SETUP, "weight": 2.0,
+			"then": {"id": &"ahnenzorn", "art": &"rankenhieb", "name": "Zorn der Ahnen",
+				"intent": Intent.SPECIAL, "dmg": 13, "hits": 3, "hint": "3 Treffer – Schild fängt alle ab"}},
+		{"id": &"hinterhalt", "art": &"riposte", "name": "Hinterhalt", "intent": Intent.FEINT,
+			"options": [&"hauerstoss", &"schaedelspalter"], "weight": 1.5},
+	],
+}
+
+## Imps: Feuer, Flüche und Tricks – Sprengsätze, Trugbilder, Lebensraub.
+const IMP := {
+	"name": "Imp", "portrait": &"imp_zuendler", "school": &"feuer", "hp": 100, "male": true,
+	"moves": [
+		{"id": &"krallenhieb", "art": &"glutklinge", "name": "Krallenhieb", "intent": Intent.QUICK, "dmg": 8, "weight": 3.0},
+		{"id": &"stachelkeule", "art": &"funkenstoss", "name": "Stachelkeule", "intent": Intent.NORMAL, "dmg": 14, "weight": 3.0},
+		{"id": &"hoellenhieb", "art": &"feuerwoge", "name": "Höllenhieb", "intent": Intent.HEAVY, "dmg": 26, "weight": 2.0},
+		{"id": &"funkenregen", "art": &"glutfunke", "name": "Funkenregen", "intent": Intent.SPECIAL,
+			"dmg": 5, "hits": 4, "hint": "4 Treffer – Parade hält nur den ersten auf", "weight": 1.8},
+		{"id": &"schwefelbombe", "art": &"glutfalle", "name": "Lunte legen", "intent": Intent.SETUP, "weight": 2.2,
+			"then": {"id": &"schwefelexplosion", "art": &"detonation", "name": "Schwefelbombe",
+				"intent": Intent.HEAVY, "dmg": 38}},
+		{"id": &"rauchschleier", "art": &"aschenschild", "name": "Rauchschleier", "intent": Intent.GUARD, "weight": 2.0},
+		{"id": &"seelenraub", "art": &"glutklinge", "name": "Seelenraub", "intent": Intent.NORMAL, "dmg": 12, "leech": 1.0,
+			"hint": "raubt Leben – Parade oder Schild schmälert den Raub", "weight": 1.6},
+		{"id": &"truggestalt", "art": &"funkenstoss", "name": "Truggestalt", "intent": Intent.FEINT,
+			"options": [&"krallenhieb", &"hoellenhieb"], "weight": 1.8},
+		{"id": &"hoellenpforte", "art": &"glutfalle", "name": "Höllenpforte", "intent": Intent.SETUP, "phase": 2, "weight": 2.0,
+			"then": {"id": &"inferno", "art": &"flammensturm", "name": "Inferno des Fürsten",
+				"intent": Intent.SPECIAL, "dmg": 14, "hits": 3, "hint": "3 Treffer – Schild fängt alle ab"}},
+	],
+}
+
+## Grunddaten nach Kennung ("base" in Expedition.ENEMIES_*).
+const BASES := {&"lebenshexe": LEBENSHEXE, &"puglin": PUGLIN, &"imp": IMP}
+
+
+static func base(id: StringName) -> Dictionary:
+	return BASES.get(id, LEBENSHEXE)
+
 
 static func find_move(def: Dictionary, id: StringName) -> Dictionary:
 	for m: Dictionary in def["moves"]:

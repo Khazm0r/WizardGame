@@ -283,11 +283,14 @@ func _build_effects() -> void:
 		Vector3(0, 0.08, 0), 0.24, 0.5)
 	# Aether-Schleier, der aus dem Brunnen aufsteigt
 	_motes(root, "BrunnenAether", Vector3(0, 0.5, 0), Vector3(3.5, 0.3, 3.5), Color(0.55, 0.85, 1.0), 90, 7.0, Vector3(0, 1.2, 0), 0.18, 0.25)
-	# Funken an den Shard-Toren
+	# Funken an den Shard-Toren – in der Farbe des Tors (wie in hub_main.gd: Wald blau, Urwald grün)
+	var gate_colors := [Color(0.65, 0.8, 1.0), Color(0.4, 1.0, 0.68)]
+	var gate_idx := 0
 	for gate in get_parent().get_node("ShardTore").get_children():
 		if gate is Node3D and gate.has_node("Portalflaeche"):
 			_motes(root, "TorFunken", (gate as Node3D).to_global(Vector3(0, 4.9, 0)), Vector3(0.6, 3.2, 3.2),
-				Color(0.65, 0.8, 1.0), 60, 2.5, Vector3(0, 0.4, 0), 0.1, 0.6)
+				gate_colors[mini(gate_idx, gate_colors.size() - 1)], 60, 2.5, Vector3(0, 0.4, 0), 0.1, 0.6)
+			gate_idx += 1
 	# fallende Blütenblätter unter den lila Bäumen
 	var petal_scene := _load(NATURE + "Petal_1.gltf")
 	var petal_mesh: Mesh = null

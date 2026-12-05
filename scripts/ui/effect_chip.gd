@@ -86,9 +86,11 @@ func _glyph(q: Rect2, g: Color) -> void:
 			for dy: float in [0.0, 0.38]:
 				draw_polyline(PackedVector2Array([at.call(Vector2(0.15, 0.5 + dy)), at.call(Vector2(0.5, 0.15 + dy)),
 					at.call(Vector2(0.85, 0.5 + dy))]), g, lw, true)
-		&"posture":   # Haltungsleiste (wie beim Gegner), zu zwei Dritteln gefüllt
-			draw_rect(Rect2(at.call(Vector2(0.04, 0.3)), q.size * Vector2(0.92, 0.4)), g, false, maxf(lw * 0.6, 1.2))
-			draw_rect(Rect2(at.call(Vector2(0.04, 0.3)), q.size * Vector2(0.62, 0.4)), g)
+		&"posture":   # gebrochenes Schild: zwei Hälften, durch einen Zickzack-Riss getrennt
+			p.call([Vector2(0.44, 0.04), Vector2(0.5, 0.2), Vector2(0.38, 0.42), Vector2(0.5, 0.62),
+				Vector2(0.4, 0.94), Vector2(0.12, 0.6), Vector2(0.05, 0.18)])
+			p.call([Vector2(0.56, 0.04), Vector2(0.95, 0.18), Vector2(0.88, 0.6), Vector2(0.6, 0.96),
+				Vector2(0.62, 0.64), Vector2(0.5, 0.42), Vector2(0.62, 0.2)])
 		&"burn":   # Flamme
 			p.call([Vector2(0.5, 0.02), Vector2(0.78, 0.42), Vector2(0.84, 0.68), Vector2(0.66, 0.92),
 				Vector2(0.34, 0.92), Vector2(0.16, 0.68), Vector2(0.28, 0.4), Vector2(0.4, 0.5)])
