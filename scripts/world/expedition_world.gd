@@ -84,7 +84,7 @@ func _choose_class() -> void:
 	var info: Dictionary = SpellLibrary.SPECS[spec]
 	var loadout := LoadoutScreen.new()
 	add_child(loadout)
-	loadout.setup(info["name"], info["pool"], info["default"])
+	loadout.setup(info["name"], info["pool"], info["default"], "Bestätigen", info.get("later", []))
 	var ids: Array = await loadout.confirmed
 	Expedition.spec = spec
 	Expedition.loadout = ids

@@ -60,7 +60,8 @@ static func effects(c: SpellCard) -> Array[Dictionary]:
 	if c.posture > 0.0 and c.kind != K.FINISHER:
 		out.append(_chip(&"posture", "+%d" % roundi(c.posture * c.hits), POSTURE, "Baut %d Haltung auf (volle Haltung = Gegner taumelt)" % roundi(c.posture * c.hits)))
 	if c.ignite:
-		out.append(_chip(&"burn", "3", Color(1.0, 0.5, 0.15), "Setzt 3 Züge in Brand"))
+		out.append(_chip(&"burn", "%d×%d" % [Battle.BURN_TURNS, Battle.BURN_DMG], Color(1.0, 0.5, 0.15),
+			"Setzt in Brand: %d Züge je %d Schaden" % [Battle.BURN_TURNS, Battle.BURN_DMG]))
 	if c.frost > 0:
 		out.append(_chip(&"frost", "+%d" % c.frost, Schools.color(&"eis"), "+%d Frost (bei 3 eingefroren)" % c.frost))
 	if c.curse > 0:
@@ -115,20 +116,60 @@ static func effects(c: SpellCard) -> Array[Dictionary]:
 	return out
 
 
-## Hauptwirkung groß auf der Karte: Schaden (Schwert), Heilung (Kreuz),
-## Schild (Schild). Leer, wenn die Karte keine solche Zahl hat.
+## Hauptwirkung groß auf der Karte – jede Karte macht genau eine Sache, und die
+## steht hier als Symbol + Zahl: Schaden (Schwert), Heilung (Kreuz), Schild, Parade,
+## Unterbrechen, Brand, Frost, Beschwörung … Leer nur bei Gegnerzügen.
 static func headline(c: SpellCard) -> Dictionary:
 	const K := SpellCard.Kind
 	if c.action_type >= 0:
 		return {}
+	if c.trap:
+		return _chip(&"trap", str(Battle.TRAP_DMG), Color(1.0, 0.55, 0.2), "Falle: %d Schaden im nächsten Zug" % Battle.TRAP_DMG)
 	if c.kind in [K.DAMAGE, K.INTERRUPT, K.FINISHER] and c.power > 0:
-		var t := str(c.power) if c.hits <= 1 else "%d×%d" % [c.power, c.hits]
+		var t := str(c.power) if c.hits <= 1 else "%d×%d" % [c.hits, c.power]
 		return _chip(&"dmg", t, DMG, "%s Schaden" % t)
+	if c.kind == K.DAMAGE and c.posture > 0.0:   # nur Haltung (Sog)
+		return _chip(&"posture", "+%d" % roundi(c.posture), POSTURE, "Baut %d Haltung auf (kein Schaden)" % roundi(c.posture))
 	if c.kind == K.HEAL and c.power > 0:
 		return _chip(&"heal", "+%d" % c.power, HEALC, "Heilt %d Leben" % c.power)
 	if c.kind == K.SHIELD:
 		return _chip(&"shield", "−%d%%" % roundi(c.block * 100.0), SHIELDC, "Fängt %d %% des Schadens ab" % roundi(c.block * 100.0))
+	if c.kind == K.PARRY:
+		return _chip(&"parry", "", Color(1.0, 0.86, 0.25), "Parade: wehrt schnelle Angriffe ganz ab (Konter bereit), normale zur Hälfte")
+	if c.kind == K.INTERRUPT:
+		return _chip(&"stop", "", Color(0.74, 0.5, 1.0), "Unterbricht eine Vorbereitung%s" % (" oder einen Spezialzauber" if c.dispel else ""))
+	if c.summon:
+		var a: Dictionary = SpellLibrary.ALLIES[c.summon]
+		if int(a["dmg"]) > 0:
+			return _chip(&"summon", "%d×%d" % [int(a["turns"]), int(a["dmg"])], Schools.color(c.school).lightened(0.2),
+				"Ruft %s: %d Züge je %d Schaden" % [a["name"], int(a["turns"]), int(a["dmg"])])
+		return _chip(&"summon", "−%d%%" % roundi(float(a.get("guard", 0.0)) * 100.0), SHIELDC,
+			"Ruft %s: fängt %d Züge lang %d %% ab" % [a["name"], int(a["turns"]), roundi(float(a.get("guard", 0.0)) * 100.0)])
+	var all := effects(c)   # Verstärkungen: ihre eine Wirkung (Brand, Frost, Fluch …)
+	for e in all:
+		if e["icon"] != &"posture":
+			return e
 	return {}
+
+
+## Die kleinen Chips unter dem Bild: alles außer der Hauptwirkung, dazu das Tempo.
+static func side_effects(c: SpellCard) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if c.action_type >= 0:
+		return out
+	var main := headline(c)
+	for e in effects(c):
+		if not main.is_empty() and e["icon"] == main["icon"]:
+			continue
+		if e["icon"] == &"again":   # steht schon als Tempo-Chip da
+			continue
+		out.append(e)
+	var tname := Battle.tempo_name(c)
+	if tname == "Schnell":
+		out.append(_chip(&"again", "", Color(1.0, 0.86, 0.25), "Schnell: du bist auf der Zeitleiste bald wieder dran"))
+	elif tname != "Normal":
+		out.append(_chip(&"time", "", Color(1.0, 0.55, 0.35), "%s: du wartest länger, bis du wieder dran bist" % tname))
+	return out
 
 
 ## Erklärung aller Chips für den Tooltip (eine Zeile je Chip)
@@ -137,6 +178,6 @@ static func tip_lines(c: SpellCard) -> PackedStringArray:
 	var main := headline(c)
 	if not main.is_empty():
 		lines.append("• " + main["tip"])
-	for e in effects(c):
+	for e in side_effects(c):
 		lines.append("• " + e["tip"])
 	return lines

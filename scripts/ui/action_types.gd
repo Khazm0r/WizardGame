@@ -28,7 +28,7 @@ const INFO := {
 		"answer": "Schild fängt den Großteil ab. Parieren hilft hier kaum."},
 	Type.QUICK: {"name": "Schneller Angriff", "short": "Schnell", "color": Color(1.0, 0.86, 0.25),
 		"tip": "Flinker Treffer mit wenig Schaden.",
-		"answer": "Parade wehrt ihn perfekt ab (+1 Mana, Konter bereit)."},
+		"answer": "Parade wehrt ihn perfekt ab (Konter bereit: nächster Angriff ×1,5)."},
 	Type.ATTACK: {"name": "Angriff", "short": "Angriff", "color": Color(1.0, 0.58, 0.3),
 		"tip": "Normaler Treffer: Schaden und Haltung.",
 		"answer": "Parade halbiert den Schaden, Schild fängt mehr ab."},
@@ -113,7 +113,7 @@ static func card_tip(c: SpellCard) -> String:
 		lines.append("Ultimate: kostet kein Mana, braucht volle Energie (jede Karte lädt +%d)." % Battle.ENERGY_PER_CARD)
 	match c.kind:
 		K.PARRY:
-			lines.append("Am besten gegen Schnellen Angriff: perfekte Parade (+1 Mana, Konter bereit). Gegen normale Angriffe halber Schaden, gegen Schwere kaum Schutz.")
+			lines.append("Am besten gegen Schnellen Angriff: perfekte Parade (Konter bereit: nächster Angriff ×1,5). Gegen normale Angriffe halber Schaden, gegen Schwere kaum Schutz.")
 		K.SHIELD:
 			lines.append("Am besten gegen Schweren Angriff, Finte und Spezialzauber: fängt %d %% ab." % roundi(c.block * 100.0))
 		K.INTERRUPT:

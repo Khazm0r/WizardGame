@@ -130,6 +130,20 @@ func _glyph(q: Rect2, g: Color) -> void:
 			p.call([Vector2(0.82, 0.08), Vector2(0.92, 0.18), Vector2(0.4, 0.7), Vector2(0.3, 0.6)])
 			p.call([Vector2(0.16, 0.56), Vector2(0.26, 0.46), Vector2(0.54, 0.74), Vector2(0.44, 0.84)])
 			p.call([Vector2(0.3, 0.7), Vector2(0.38, 0.78), Vector2(0.16, 0.98), Vector2(0.06, 0.9)])
+		&"parry":   # zwei gekreuzte Klingen
+			for flip: float in [1.0, -1.0]:
+				var a := Vector2(0.5 - 0.4 * flip, 0.1)
+				var b := Vector2(0.5 + 0.34 * flip, 0.84)
+				draw_line(at.call(a), at.call(b), g, lw * 1.2, true)
+				var hilt := Vector2(0.5 + 0.22 * flip, 0.66)
+				draw_line(at.call(hilt + Vector2(-0.1, 0.06) * Vector2(flip, 1)), at.call(hilt + Vector2(0.1, -0.06) * Vector2(flip, 1)), g, lw, true)
+		&"stop":   # Achteck mit Querbalken (Unterbrechen)
+			var pts: Array = []
+			for i in 8:
+				var a := PI / 8.0 + i * PI / 4.0
+				pts.append(Vector2(0.5, 0.5) + Vector2(cos(a), sin(a)) * 0.47)
+			p.call(pts)
+			draw_rect(Rect2(at.call(Vector2(0.24, 0.42)), Vector2(0.52, 0.16) * s), color.darkened(0.75))
 		&"blood":   # Tropfen
 			p.call([Vector2(0.5, 0.04), Vector2(0.78, 0.5), Vector2(0.8, 0.72), Vector2(0.64, 0.94),
 				Vector2(0.36, 0.94), Vector2(0.2, 0.72), Vector2(0.22, 0.5)])

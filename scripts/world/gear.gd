@@ -52,7 +52,7 @@ const STAT_COLORS := {"schaden": Color(1.0, 0.5, 0.35), "leben": Color(0.45, 0.9
 const STAT_HINTS := {"schaden": "mehr Schaden deiner Angriffszauber",
 	"leben": "mehr maximales Leben",
 	"schutz": "weniger Schaden, den du nimmst",
-	"geschwindigkeit": "du bist auf der Zeitleiste schneller wieder dran"}
+	"geschwindigkeit": "mehr Tempo: du bist im Kampf öfter dran"}
 
 ## Kurve je Wert: [Obergrenze, Halbwert]  (siehe oben)
 const CURVE := {"schaden": [0.60, 120.0], "schutz": [0.40, 120.0], "geschwindigkeit": [0.30, 90.0]}
@@ -206,6 +206,11 @@ static func apply(c: Combatant, items: Array = []) -> void:
 	c.dmg_bonus = pct("schaden", sums["schaden"])
 	c.armor = pct("schutz", sums["schutz"])
 	c.speed = pct("geschwindigkeit", sums["geschwindigkeit"])
+
+
+## Tempo im Kampf: Grundwert der Klasse × (1 + Geschwindigkeit der Ausrüstung).
+static func tempo(spec: StringName) -> int:
+	return roundi(SpellLibrary.spec_speed(spec) * (1.0 + pct("geschwindigkeit", total("geschwindigkeit"))))
 
 
 ## "+20 Schaden"

@@ -111,7 +111,7 @@ func _show_loadout(picked: StringName) -> void:
 	var info: Dictionary = SpellLibrary.SPECS[spec]
 	var loadout := LoadoutScreen.new()
 	add_child(loadout)
-	loadout.setup(info["name"], info["pool"], info["default"])
+	loadout.setup(info["name"], info["pool"], info["default"], "Kampf beginnen", info.get("later", []))
 	loadout.confirmed.connect(_start_battle)
 	if autoplay:
 		await _wait(1.3)
@@ -487,7 +487,7 @@ func _show_enemy(res: Dictionary) -> void:
 		await _shoot(enemy_node, player_node, color)
 		if res["perfect"]:
 			SpellVfx.ring(self, player_node.global_position, Color(1.0, 0.85, 0.3), 2)
-			SpellVfx.floating_text(self, _above(player_node), "Perfekte Parade!  +1 Mana", Color(1.0, 0.85, 0.3), 100)
+			SpellVfx.floating_text(self, _above(player_node), "Perfekte Parade!", Color(1.0, 0.85, 0.3), 100)
 		else:
 			var text := "−%d" % res["dmg"]
 			if res["defense"] == K.PARRY:

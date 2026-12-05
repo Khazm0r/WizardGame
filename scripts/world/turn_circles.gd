@@ -2,7 +2,7 @@ class_name TurnCircles
 extends Node3D
 ## Bodenmarkierungen im Duell: ein grüner Standkreis unter dir, ein roter unter
 ## dem Gegner. Wer am Zug ist, zeigt der Stundenzeiger der Uhr in der Mitte des
-## Kampfkreises: er dreht sich langsam zum Aktiven (XII = Gegner, VI = du).
+## Kampfkreises: er dreht sich zügig zum Aktiven (XII = Gegner, VI = du).
 ## Ist dieselbe Seite nochmal dran, dreht er schnell eine ganze Runde.
 ## Der Standkreis des Aktiven wird heller. Jede Seite hat daneben einen kleinen
 ## Gehilfenkreis (höchstens ein Gehilfe je Seite).
@@ -11,8 +11,8 @@ const PLAYER_COLOR := Color(0.35, 0.92, 0.45)
 const ENEMY_COLOR := Color(0.95, 0.25, 0.2)
 const RING_SIZE := 1.86     ## Durchmesser der Standkreise (m): mit etwas Abstand innerhalb der goldenen Linien
 const LIFT := 0.05          ## knapp über dem Kampfkreis (der liegt auf 0.04)
-const HAND_TIME := 2.2      ## Sekunden für eine halbe Umdrehung des Stundenzeigers
-const SPIN_TIME := 0.9      ## schnelle ganze Runde, wenn dieselbe Seite nochmal dran ist
+const HAND_TIME := 0.8      ## Sekunden für eine halbe Umdrehung des Stundenzeigers (früher 2.2)
+const SPIN_TIME := 0.55     ## schnelle ganze Runde, wenn dieselbe Seite nochmal dran ist
 const MINION_SIZE := 1.2    ## Durchmesser der Gehilfenkreise (m)
 const MINION_ANGLE := 0.5   ## Versatz (rad) entlang des Runenbands vom Standkreis
 const MINION_EMPTY := 0.3   ## Helligkeit eines leeren Gehilfenkreises

@@ -61,7 +61,7 @@ static func describe(text: String, k: StringName, b: Battle) -> Dictionary:
 	var d := ""
 	match k:
 		&"parry":
-			d = "Fängt den nächsten Angriff ab: schnelle ganz, normale teilweise. Perfekt pariert: +1 Mana und Konter."
+			d = "Fängt den nächsten Angriff ab: schnelle ganz, normale teilweise. Perfekt pariert: Konter (nächster Angriff ×1,5)."
 		&"shield":
 			d = "Blockt einen Großteil des Schadens des nächsten gegnerischen Angriffs."
 		&"counter":

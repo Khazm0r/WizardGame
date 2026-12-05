@@ -123,7 +123,7 @@ func _build_hero(rect: Rect2) -> void:
 		art.add_child(none)
 	if cls.is_empty():
 		_center(v, GearScreen.label("Keine Klasse gewählt", 26, Color(1, 1, 1, 0.7), true))
-		var t := GearScreen.label("Die Klasse wählst du, sobald du durch ein Shard-Tor gehst.", 15, Color(1, 1, 1, 0.5))
+		var t := GearScreen.label("Die Klasse wählst du in Aetherhold mit K.", 15, Color(1, 1, 1, 0.5))
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_center(v, t)
 		return
@@ -133,6 +133,9 @@ func _build_hero(rect: Rect2) -> void:
 	var school: StringName = info.get("school", &"")
 	if school != &"":
 		_center(v, GearScreen.label("Schule: " + Schools.title(school), 15, Schools.color(school).lightened(0.3)))
+	var chip := ClassScreen.speed_chip(Gear.tempo(spec))
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(chip)
 	_center(v, GearScreen.label("%d Zauber dabei · Ultimate: %s" % [Expedition.loadout.size(),
 		SpellLibrary.make_card(info["ultimate"]).title], 14, Color(1, 1, 1, 0.5)))
 
@@ -150,8 +153,8 @@ func _build_stats(rect: Rect2) -> void:
 		var cap: float = Gear.CURVE[stat][0]
 		var p := Gear.pct(stat, flat)
 		var sub := "%d Punkte  ·  höchstens %d %%" % [flat, roundi(cap * 100.0)]
-		if stat == "geschwindigkeit":
-			sub += "  ·  Wartezeit je Zug: 100 → %d" % roundi(100.0 * (1.0 - p))
+		if stat == "geschwindigkeit" and Expedition.spec != &"":
+			sub += "  ·  Tempo %d → %d" % [SpellLibrary.spec_speed(Expedition.spec), Gear.tempo(Expedition.spec)]
 		_stat(v, stat, Gear.pct_label(stat, flat), Gear.STAT_NAMES[stat], sub, p / cap)
 
 

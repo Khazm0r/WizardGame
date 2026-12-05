@@ -128,7 +128,7 @@ static var WORLD_SCENE: String = LEVELS[0]["world"]
 static var active := false
 static var defeated: Array[bool] = [false, false, false, false]
 static var current := -1                  ## gegen wen gerade gekämpft wird
-static var spec: StringName = &""         ## gewählte Spezialisierung (ab dem 2. Kampf fest)
+static var spec: StringName = &""         ## gewählte Spezialisierung (gleich nach dem Spielstart in Aetherhold)
 static var loadout: Array = []            ## gewählte Zauber
 static var return_pos := Vector3.INF      ## hier steht man nach dem Kampf wieder
 static var return_yaw := 0.0
@@ -141,8 +141,7 @@ static func start(lvl := -1) -> void:
 	active = true
 	defeated = [false, false, false, false]
 	current = -1
-	spec = &""
-	loadout = []
+	# Klasse und Zauber bleiben: gewählt wird gleich nach dem Spielstart in Aetherhold
 	return_pos = Vector3.INF
 
 

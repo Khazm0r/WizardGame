@@ -3,7 +3,8 @@ extends "res://aetherhold/scripts/hub.gd"
 ## Baut auf dem Asset-Skript hub.gd auf und hängt das Spiel daran:
 ##  - Shard-Anker -> echte Gebiete (Expedition.LEVELS) über den Ladebildschirm
 ##  - Rückkehr aus dem Gebiet: man steht vor dem Anker, durch den man gereist ist
-##  - I: Ausrüstung · B: Rucksack · Tab: Übersicht · E: benutzen · H: Hilfe · F12: Screenshot
+##  - I: Ausrüstung · B: Rucksack · Tab: Übersicht · K: Klasse · E: benutzen · H: Hilfe · F12: Screenshot
+##  - Klassenwahl gleich nach dem Spielstart (gilt für alle Gebiete)
 ## Die Demo-Tasten des Assets (U: Shard freischalten, K: Angriff) sind hier aus.
 
 ## Welcher Anker führt in welches Gebiet (Index in Expedition.LEVELS).
@@ -15,6 +16,7 @@ const RETURN_META := &"aetherhold_return_anchor"
 
 var _gear: CanvasLayer      ## offenes Fenster: Ausrüstung (I), Übersicht (Tab) oder Rucksack (B)
 var _shot := ""             ## Testmodus: --aethershot=<Pfad-Präfix> macht Testbilder und beendet
+var _choosing := false      ## Klassenwahl ist offen
 
 
 func _ready() -> void:
@@ -27,7 +29,7 @@ func _ready() -> void:
 			if ResourceLoader.exists(str(Expedition.LEVELS[lvl]["world"])):
 				unlocked.append(a.shard_id)
 	$UI/Help.text = "AETHERHOLD\nWASD laufen   Shift rennen   Leertaste springen   Maus umsehen   Mausrad Zoom\n" \
-		+ "E benutzen (Shard-Anker, Hallen …)   I Ausrüstung   B Rucksack   Tab Übersicht   Esc Menü   H Hilfe aus/an"
+		+ "E benutzen (Shard-Anker, Hallen …)   I Ausrüstung   B Rucksack   Tab Übersicht   K Klasse   Esc Menü   H Hilfe aus/an"
 	# Titel oben statt in der Bildmitte, damit er nicht über den Ankerschildern liegt
 	for l in [$UI/Title, $UI/Subtitle]:
 		l.anchor_top = 0.0
@@ -48,11 +50,51 @@ func _ready() -> void:
 		_take_test_shots()
 	# Mondnacht-Stimmung (Himmel, Licht, Nebel, Oberflächen). Zeile raus = alte helle Goldene Stunde.
 	preload("res://aetherhold/scripts/aetherhold_mood.gd").apply(self)
+	# Klasse gleich nach dem Spielstart wählen (gilt dann für alle Gebiete; K wählt neu).
+	# Testläufe nehmen ohne Nachfrage den Pyromancer.
+	if not Expedition.has_loadout():
+		if _shot != "" or Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--hubviews=")):
+			Expedition.spec = &"pyromancer"
+			Expedition.loadout = SpellLibrary.SPECS[&"pyromancer"]["default"].duplicate()
+		else:
+			_choose_class.call_deferred()
 	super._ready()
 
 
+# ---------------------------------------------------------------- Klasse wählen
+
+## Klasse -> Spezialisierung -> Zauber. Beim Spielstart automatisch, sonst mit K.
+func _choose_class() -> void:
+	if _choosing:
+		return
+	_choosing = true
+	busy = true
+	player.frozen = true
+	ui.set_prompt("")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var classes := ClassScreen.new()
+	add_child(classes)
+	classes.setup()
+	var spec: StringName = await classes.chosen
+	var info: Dictionary = SpellLibrary.SPECS[spec]
+	var pre: Array = Expedition.loadout if spec == Expedition.spec else info["default"]
+	var loadout := LoadoutScreen.new()
+	add_child(loadout)
+	loadout.setup(info["name"], info["pool"], pre, "Bestätigen", info.get("later", []))
+	var ids: Array = await loadout.confirmed
+	Expedition.spec = spec
+	Expedition.loadout = ids
+	_choosing = false
+	busy = false
+	player.frozen = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	ui.toast("%s gewählt  ·  Tempo %d" % [info["name"], Gear.tempo(spec)])
+	if focus:
+		ui.set_prompt(focus.get_prompt())
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if busy or (_gear != null and not _gear is Backpack):
+	if busy or _choosing or (_gear != null and not _gear is Backpack):
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
@@ -71,6 +113,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_gear(Backpack.new())
 		KEY_TAB:
 			_open_gear(StatsScreen.new())
+		KEY_K:
+			if _gear == null:
+				_choose_class()
 		KEY_F12:
 			var path := "user://aetherhold_%d.png" % Time.get_unix_time_from_system()
 			get_viewport().get_texture().get_image().save_png(path)
