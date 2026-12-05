@@ -8,8 +8,8 @@ extends "res://aetherhold/scripts/hub.gd"
 
 ## Welcher Anker führt in welches Gebiet (Index in Expedition.LEVELS).
 ## blau (Frost) = Hrimfjord (verschneites Wikingerdorf), grün (Hain) = Urwald,
-## violett (Totenmark) = Wald der Lebenshexe.
-const SHARD_LEVELS := {"frost": 2, "hain": 1, "toten": 0}
+## violett (Totenmark) = Wald der Lebenshexe, gold (Sturm) = Tempel von Shenlan.
+const SHARD_LEVELS := {"frost": 2, "hain": 1, "toten": 0, "sturm": 3}
 ## Merkt sich, durch welchen Anker man gereist ist (für die Rückkehr)
 const RETURN_META := &"aetherhold_return_anchor"
 
@@ -172,9 +172,13 @@ func _take_test_shots() -> void:
 	if "--hubonly" in OS.get_cmdline_user_args():   # nur Hub-Bilder, keine Reise
 		get_tree().quit()
 		return
-	# Echte Reise: an den Frost-Anker treten, E, Ladebildschirm -> Hrimfjord -> Kampf -> zurück
+	# Echte Reise: an den Frost-Anker treten (oder --anchor=<id>), E, Ladebildschirm -> Gebiet -> Kampf -> zurück
+	var via := "frost"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--anchor="):
+			via = arg.trim_prefix("--anchor=")
 	for a in $Anchors.get_children():
-		if a.shard_id == "frost":
+		if a.shard_id == via:
 			_stand_before(a, 2.5)
 	await get_tree().create_timer(1.0).timeout
 	print("Aethershot: am Anker | Prompt: ", ui.prompt.text)

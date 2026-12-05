@@ -32,7 +32,9 @@ func _ready() -> void:
 	if arena == null:
 		_jungle = get_node_or_null("JungleArena")
 		if _jungle == null:
-			_jungle = $VikingArena
+			_jungle = get_node_or_null("VikingArena")
+		if _jungle == null:
+			_jungle = $ShenlanArena
 		arena = _jungle
 	if not Expedition.active:
 		Expedition.start(level)
@@ -495,6 +497,23 @@ func _take_custom_shots() -> void:
 	up.pressed = false
 	Input.parse_input_event(up)
 	print("Lauftest: von ", start["pos"], " nach ", player.global_position)
+	# weitere Laufstrecken der Welt (z. B. über Brücken, durch Tore): [Name, von, Blickrichtung, Bilder]
+	if _jungle.has_method("walk_tests"):
+		for w: Array in _jungle.walk_tests():
+			await get_tree().physics_frame
+			player.global_position = w[1] + Vector3.UP * 0.6
+			player.velocity = Vector3.ZERO
+			player.get_node("Pivot").rotation.y = w[2] + PI
+			await get_tree().create_timer(0.4).timeout
+			Input.parse_input_event(key_w)
+			var top := -100.0
+			for i in 200:
+				await get_tree().physics_frame
+				top = maxf(top, player.global_position.y)
+				if i == 70:
+					await _shot_now("_walk_" + str(w[0]))
+			Input.parse_input_event(up)
+			print("Lauftest %s: von %s nach %s, höchster Punkt y=%.2f" % [w[0], w[1], player.global_position, top])
 	get_tree().quit()
 
 

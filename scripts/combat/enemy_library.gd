@@ -117,8 +117,35 @@ const NORDMANN := {
 	],
 }
 
+## ---------------------------------------------------------------- Tempel von Shenlan
+## Tempelkrieger des Donnerabts: Stab und Faust, Chi, Gewitterzauber.
+const MOENCH := {
+	"name": "Tempelkrieger", "portrait": &"bambuswaechter", "school": &"sturm", "hp": 100, "male": true,
+	"moves": [
+		{"id": &"stabstoss", "art": &"ausfall", "name": "Stabstoß", "intent": Intent.QUICK, "dmg": 8, "weight": 3.0},
+		{"id": &"bambusstab", "art": &"klingenhieb", "name": "Bambusstab", "intent": Intent.NORMAL, "dmg": 14, "weight": 3.0},
+		{"id": &"kranichtritt", "art": &"funkenstoss", "name": "Kranichtritt", "intent": Intent.NORMAL, "dmg": 13, "weight": 2.5},
+		{"id": &"bergsturz", "art": &"meisterhieb", "name": "Bergsturz", "intent": Intent.HEAVY, "dmg": 25, "weight": 2.0},
+		{"id": &"eiserne_haut", "art": &"abwehrhaltung", "name": "Eiserne Haut", "intent": Intent.GUARD, "weight": 2.0},
+		{"id": &"hundert_schlaege", "art": &"klingenwirbel", "name": "Hundert Schläge", "intent": Intent.SPECIAL,
+			"dmg": 5, "hits": 4, "hint": "4 Treffer – Parade hält nur den ersten auf", "weight": 1.6},
+		{"id": &"chi_sammeln", "art": &"klingenparade", "name": "Chi sammeln", "intent": Intent.SETUP, "weight": 2.0,
+			"then": {"id": &"donnerfaust", "art": &"klingenbrecher", "name": "Donnerfaust",
+				"intent": Intent.HEAVY, "dmg": 35}},
+		{"id": &"lotus", "art": &"bluetensegen", "name": "Lotusmeditation", "intent": Intent.SPECIAL, "heal": 15,
+			"hint": "meditiert und heilt sich – jetzt Druck machen", "weight": 1.0},
+		{"id": &"schattenschritt", "art": &"riposte", "name": "Schattenschritt", "intent": Intent.FEINT,
+			"options": [&"stabstoss", &"bergsturz"], "weight": 1.5},
+		{"id": &"donnerkuss", "art": &"glutklinge", "name": "Donnerkuss", "intent": Intent.NORMAL, "dmg": 12, "leech": 0.7,
+			"hint": "der Blitz nährt sie – Parade oder Schild schmälert den Raub", "weight": 1.4},
+		{"id": &"unsterblichenruf", "art": &"glutfunke", "name": "Ruf der Unsterblichen", "intent": Intent.SETUP, "phase": 2, "weight": 2.0,
+			"then": {"id": &"himmelsdonner", "art": &"detonation", "name": "Himmelsdonner",
+				"intent": Intent.SPECIAL, "dmg": 14, "hits": 3, "hint": "3 Treffer – Schild fängt alle ab"}},
+	],
+}
+
 ## Grunddaten nach Kennung ("base" in Expedition.ENEMIES_*).
-const BASES := {&"lebenshexe": LEBENSHEXE, &"puglin": PUGLIN, &"imp": IMP, &"nordmann": NORDMANN}
+const BASES := {&"lebenshexe": LEBENSHEXE, &"puglin": PUGLIN, &"imp": IMP, &"nordmann": NORDMANN, &"moench": MOENCH}
 
 
 static func base(id: StringName) -> Dictionary:

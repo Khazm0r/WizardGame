@@ -40,6 +40,7 @@ func _enter_tree() -> void:
 				Expedition.set_level(int(arg.trim_prefix("--level=")))
 	JungleArena.install_battle_backdrop(self)
 	VikingArena.install_battle_backdrop(self)   # Hrimfjord: Platz vor der Jarlshalle
+	ShenlanArena.install_battle_backdrop(self)  # Shenlan: Platz vor der Haupthalle
 
 
 func _ready() -> void:

@@ -22,6 +22,7 @@ const WORLD_MUSIC := {
 	"res://scenes/expedition.tscn": DIR + "ppeak_overworld.mp3",          # Wald der Lebenshexe
 	"res://scenes/expedition_jungle.tscn": DIR + "ppeak_overworld.mp3",   # Urwald der vier Lichtungen
 	"res://scenes/expedition_viking.tscn": DIR + "ppeak_overworld.mp3",   # Hrimfjord
+	"res://scenes/expedition_ostasien.tscn": DIR + "shenxian_drumless.mp3",   # Tempel von Shenlan
 }
 
 ## Musik im Kampf: Welt-Szene des aktuellen Gebiets -> Track
@@ -29,6 +30,7 @@ const BATTLE_MUSIC := {
 	"res://scenes/expedition.tscn": DIR + "ppeak_combat_3.mp3",
 	"res://scenes/expedition_jungle.tscn": DIR + "ppeak_combat_3.mp3",
 	"res://scenes/expedition_viking.tscn": DIR + "ppeak_combat_1.mp3",
+	"res://scenes/expedition_ostasien.tscn": DIR + "wuxia.mp3",
 }
 
 ## Lautstärke der Musik relativ zum Master (dB). Musik soll unter den Effekten liegen.

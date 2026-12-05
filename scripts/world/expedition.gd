@@ -85,12 +85,39 @@ const ENEMIES_FJORD := [
 		"look": {"body": "Male", "outfit": "Ranger", "hair": "Hair_Beard", "tint": Color(0.5, 0.78, 1.0, 0.6)}, "size": 1.35},
 ]
 
+## Gebiet 3 – Tempel von Shenlan: Bergtempel im Abendlicht, Mönche des Donnerabts.
+## Wo sie stehen, bestimmt die Welt (ShenlanArena.foe_spot): Bambushain, Vorhof, Pagode, Haupthalle.
+## Gewitterschimmer über den Tempelkriegern (Schule Sturm)
+const DONNER := Color(1.0, 0.84, 0.5, 0.32)
+const ENEMIES_SHENLAN := [
+	# Wächter im Bambushain: Stabstöße und Eiserne Haut – Aufwärmkampf
+	{"name": "Bambuswächter", "id": &"bambuswaechter", "hp": 64, "dmg": 0.7, "base": &"moench",
+		"moves": [&"stabstoss", &"bambusstab", &"eiserne_haut", &"bergsturz"],
+		"portrait": &"bambuswaechter",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "Hair_Buzzed", "tint": DONNER}, "size": 1.0},
+	# Laternenmönch im Vorhof: hundert Schläge, Lotusmeditation, Schattenschritt
+	{"name": "Laternenmönch Kian", "id": &"laternenmoench", "hp": 82, "dmg": 0.75, "base": &"moench",
+		"moves": [&"stabstoss", &"kranichtritt", &"eiserne_haut", &"hundert_schlaege", &"lotus", &"schattenschritt", &"bergsturz"],
+		"portrait": &"laternenmoench",
+		"look": {"body": "Male", "outfit": "Peasant", "hair": "None", "tint": DONNER}, "size": 1.05},
+	# Klingentänzerin vor der Pagode: sammelt Chi für die Donnerfaust, Donnerkuss raubt Leben
+	{"name": "Klingentänzerin Mei", "id": &"klingentaenzerin", "hp": 98, "dmg": 0.85, "base": &"moench", "male": false,
+		"moves": [&"kranichtritt", &"bergsturz", &"chi_sammeln", &"donnerkuss", &"schattenschritt", &"hundert_schlaege", &"stabstoss"],
+		"portrait": &"klingentaenzerin",
+		"look": {"body": "Female", "outfit": "Ranger", "hair": "Hair_Buns", "tint": DONNER}, "size": 1.05},
+	# Boss: alle Züge, in Phase 2 dazu der Ruf der Unsterblichen
+	{"name": "Donnerabt Lei Shen", "id": &"donnerabt", "hp": 142, "dmg": 0.9, "base": &"moench", "moves": [], "boss": true,
+		"portrait": &"donnerabt",
+		"look": {"body": "Male", "outfit": "Ranger", "hair": "Hair_Beard", "tint": Color(1.0, 0.8, 0.4, 0.42)}, "size": 1.35},
+]
+
 ## Die Gebiete. "world" = Szene zum Herumlaufen, "enemies" = Gegnerliste,
 ## "arena" = eigene Kampfkulisse (sonst die Waldlichtung bzw. der Urwald).
 const LEVELS := [
 	{"name": "Wald der Lebenshexe", "world": "res://scenes/expedition.tscn", "enemies": ENEMIES_WALD},
 	{"name": "Urwald der vier Lichtungen", "world": "res://scenes/expedition_jungle.tscn", "enemies": ENEMIES_URWALD},
 	{"name": "Hrimfjord", "world": "res://scenes/expedition_viking.tscn", "enemies": ENEMIES_FJORD, "arena": "viking"},
+	{"name": "Tempel von Shenlan", "world": "res://scenes/expedition_ostasien.tscn", "enemies": ENEMIES_SHENLAN, "arena": "ostasien"},
 ]
 
 static var level := 0                     ## aktuelles Gebiet (Index in LEVELS)
