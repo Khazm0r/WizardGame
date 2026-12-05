@@ -8,7 +8,7 @@ extends "res://aetherhold/scripts/hub.gd"
 
 ## Welcher Anker führt in welches Gebiet (Index in Expedition.LEVELS).
 ## blau (Frost) = Hrimfjord (verschneites Wikingerdorf), grün (Hain) = Urwald,
-## violett (Totenmark) = Wald der Lebenshexe, gold (Sturm) = Tempel von Shenlan.
+## violett (Totenmark) = Wald der Lebenshexe, gold (Sturm) = Shenlan.
 const SHARD_LEVELS := {"frost": 2, "hain": 1, "toten": 0, "sturm": 3}
 ## Merkt sich, durch welchen Anker man gereist ist (für die Rückkehr)
 const RETURN_META := &"aetherhold_return_anchor"

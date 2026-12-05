@@ -85,7 +85,7 @@ const ENEMIES_FJORD := [
 		"look": {"body": "Male", "outfit": "Ranger", "hair": "Hair_Beard", "tint": Color(0.5, 0.78, 1.0, 0.6)}, "size": 1.35},
 ]
 
-## Gebiet 3 – Tempel von Shenlan: Bergtempel im Abendlicht, Mönche des Donnerabts.
+## Gebiet 3 – Shenlan: Bergtempel im Abendlicht, Mönche des Donnerabts.
 ## Wo sie stehen, bestimmt die Welt (ShenlanArena.foe_spot): Bambushain, Vorhof, Pagode, Haupthalle.
 ## Gewitterschimmer über den Tempelkriegern (Schule Sturm)
 const DONNER := Color(1.0, 0.84, 0.5, 0.32)
@@ -117,7 +117,7 @@ const LEVELS := [
 	{"name": "Wald der Lebenshexe", "world": "res://scenes/expedition.tscn", "enemies": ENEMIES_WALD},
 	{"name": "Urwald der vier Lichtungen", "world": "res://scenes/expedition_jungle.tscn", "enemies": ENEMIES_URWALD},
 	{"name": "Hrimfjord", "world": "res://scenes/expedition_viking.tscn", "enemies": ENEMIES_FJORD, "arena": "viking"},
-	{"name": "Tempel von Shenlan", "world": "res://scenes/expedition_ostasien.tscn", "enemies": ENEMIES_SHENLAN, "arena": "ostasien"},
+	{"name": "Shenlan", "world": "res://scenes/expedition_ostasien.tscn", "enemies": ENEMIES_SHENLAN, "arena": "ostasien"},
 ]
 
 static var level := 0                     ## aktuelles Gebiet (Index in LEVELS)

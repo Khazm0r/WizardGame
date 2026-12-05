@@ -1,6 +1,6 @@
 class_name ShenlanArena
 extends Node3D
-## Tempel von Shenlan – Bergtempel im Abendlicht (Gebiet 3), gebaut aus dem Ostasien-Kit.
+## Shenlan – Bergtempel im Abendlicht (Gebiet 3), gebaut aus dem Ostasien-Kit.
 ##
 ##  * Süden: Ankunft unter einem roten Torii (dorthin bringt der goldene Sturm-Anker)
 ##  * Bambushain mit Bambuszäunen und Laternen – hier wacht der erste Gegner
